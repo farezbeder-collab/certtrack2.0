@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CertTrack — Seguimiento de Certificados</title>
+<style>
+:root {
+  --bg:#0f1117;--surface:#1a1d27;--surface2:#22263a;--border:#2e3352;
+  --accent:#4f7cff;--accent2:#7c5fff;--green:#2ecc8f;--yellow:#f5c542;--red:#ff5c6a;
+  --text:#e8eaf2;--text2:#8b90b0;--text3:#555d85;--radius:10px;
+  --font:'Segoe UI',system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:14px;min-height:100vh;}
+
+/* LOGIN */
+.login-screen{display:none;position:fixed;inset:0;background:var(--bg);z-index:500;align-items:center;justify-content:center;flex-direction:column;gap:0;}
+.login-screen.visible{display:flex;}
+.login-card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:36px 40px;width:380px;max-width:95vw;}
+.login-logo{font-size:24px;font-weight:700;color:var(--accent);margin-bottom:4px;}
+.login-logo span{color:var(--text2);font-weight:400;}
+.login-sub{font-size:13px;color:var(--text3);margin-bottom:28px;}
+.login-field{display:flex;flex-direction:column;gap:5px;margin-bottom:14px;}
+.login-field label{font-size:12px;color:var(--text3);}
+.login-field input{background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:10px 14px;border-radius:8px;font-size:14px;font-family:var(--font);}
+.login-field input:focus{outline:none;border-color:var(--accent);}
+.login-err{font-size:12px;color:var(--red);min-height:18px;margin-bottom:8px;}
+.login-btn{width:100%;padding:11px;background:var(--accent);color:#fff;border:none;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;font-family:var(--font);}
+.login-btn:hover{background:#3d6aee;}
+
+/* HEADER */
+header{background:var(--surface);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:100;}
+.logo{font-size:17px;font-weight:700;letter-spacing:-.5px;color:var(--accent);}
+.logo span{color:var(--text2);font-weight:400;}
+.mes-badge{background:var(--surface2);border:1px solid var(--border);padding:3px 10px;border-radius:20px;font-size:12px;color:var(--text2);}
+.user-chip{display:flex;align-items:center;gap:8px;background:var(--surface2);border:1px solid var(--border);padding:4px 12px;border-radius:20px;font-size:12px;margin-left:auto;}
+.user-chip .role-tag{font-size:10px;padding:1px 6px;border-radius:10px;background:var(--accent);color:#fff;font-weight:600;}
+.user-chip .role-tag.coordinador{background:#2a7a5a;}
+.user-chip .role-tag.jefe{background:var(--accent2);}
+.logout-btn{background:none;border:none;color:var(--text3);cursor:pointer;font-size:12px;padding:2px 4px;}
+.logout-btn:hover{color:var(--red);}
+
+/* TABS */
+.tabs{display:flex;border-bottom:1px solid var(--border);background:var(--surface);padding:0 24px;overflow-x:auto;}
+.tab{padding:12px 18px;cursor:pointer;color:var(--text2);border-bottom:2px solid transparent;font-size:13px;white-space:nowrap;transition:all .15s;user-select:none;}
+.tab:hover{color:var(--text);}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent);}
+.tab.hidden{display:none;}
+
+/* MAIN */
+.main{padding:24px;max-width:1400px;margin:0 auto;}
+.page{display:none;}.page.active{display:block;}
+
+/* CONTROLS */
+.selector-row{display:flex;align-items:center;gap:10px;margin-bottom:18px;flex-wrap:wrap;}
+select{background:var(--surface);border:1px solid var(--border);color:var(--text);padding:8px 14px;border-radius:var(--radius);font-size:14px;cursor:pointer;min-width:240px;}
+select:focus{outline:none;border-color:var(--accent);}
+.semana-btns{display:flex;gap:5px;}
+.sem-btn{padding:6px 14px;background:var(--surface2);border:1px solid var(--border);color:var(--text2);border-radius:20px;cursor:pointer;font-size:12px;transition:all .15s;}
+.sem-btn:hover{border-color:var(--accent);color:var(--accent);}
+.sem-btn.active{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600;}
+
+/* CERT HEADER */
+.cert-header{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px 20px;margin-bottom:18px;display:flex;align-items:center;gap:20px;flex-wrap:wrap;}
+.cert-kpi{display:flex;flex-direction:column;gap:2px;}
+.cert-kpi label{font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:.5px;}
+.cert-kpi value{font-size:20px;font-weight:700;}
+.cert-kpi value.blue{color:var(--accent);}
+.cert-kpi value.green{color:var(--green);}
+.cert-kpi value.yellow{color:var(--yellow);}
+.cert-kpi value.red{color:var(--red);}
+.cert-kpi value.grey{color:var(--text3);}
+.kpi-div{width:1px;height:40px;background:var(--border);}
+.prog-wrap{flex:1;min-width:180px;}
+.prog-label{display:flex;justify-content:space-between;font-size:12px;color:var(--text2);margin-bottom:5px;}
+.prog-bar{height:7px;background:var(--surface2);border-radius:4px;overflow:hidden;}
+.prog-fill{height:100%;border-radius:4px;transition:width .4s;}
+
+/* TABLE */
+.section-title{font-size:12px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.6px;margin-bottom:10px;}
+.table-wrap{overflow-x:auto;border-radius:var(--radius);border:1px solid var(--border);}
+.items-table{width:100%;border-collapse:collapse;}
+.items-table th{background:var(--surface2);color:var(--text3);font-size:11px;text-transform:uppercase;letter-spacing:.4px;padding:8px 11px;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap;}
+.items-table td{padding:8px 11px;border-bottom:1px solid var(--border);vertical-align:middle;}
+.items-table tr:hover td{background:var(--surface2);}
+.item-num{color:var(--text3);font-family:monospace;font-size:12px;white-space:nowrap;}
+.item-name{color:var(--text);max-width:320px;}
+.item-un{color:var(--text3);font-size:12px;}
+.item-monto{color:var(--text2);font-family:monospace;font-size:12px;text-align:right;white-space:nowrap;}
+.pct-prev{color:var(--accent);font-size:12px;font-family:monospace;}
+.avance-cell{display:flex;align-items:center;gap:5px;}
+.avance-cell input[type=number]{background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:5px 7px;border-radius:6px;font-size:12px;width:70px;text-align:right;}
+.avance-cell input[type=number]:focus{outline:none;border-color:var(--accent);background:var(--surface);}
+.unit-toggle{font-size:11px;color:var(--text3);cursor:pointer;padding:4px 7px;border-radius:4px;background:var(--surface);border:1px solid var(--border);white-space:nowrap;user-select:none;}
+.unit-toggle:hover{border-color:var(--accent2);color:var(--accent2);}
+.unit-toggle.qty{color:var(--accent2);border-color:var(--accent2);}
+.monto-est{font-family:monospace;font-size:12px;color:var(--green);white-space:nowrap;}
+.monto-est.red{color:var(--red);}
+.total-row td{background:var(--surface2);font-weight:700;border-top:2px solid var(--border);}
+.dot{width:7px;height:7px;border-radius:50%;display:inline-block;margin-right:5px;}
+.dot.green{background:var(--green);}
+.dot.yellow{background:var(--yellow);}
+.dot.red{background:var(--red);}
+.dot.grey{background:var(--text3);}
+
+/* RESUMEN */
+.resumen-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px;margin-bottom:22px;}
+.obra-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px;}
+.obra-card h3{font-size:14px;font-weight:600;margin-bottom:3px;}
+.obra-card .subtitle{font-size:11px;color:var(--text3);margin-bottom:12px;}
+.sem-row{display:flex;gap:5px;margin-bottom:8px;}
+.sem-pill{flex:1;background:var(--surface2);border-radius:6px;padding:5px 3px;text-align:center;}
+.sem-pill .s-label{font-size:10px;color:var(--text3);}
+.sem-pill .s-val{font-size:13px;font-weight:700;}
+.sem-pill .s-val.na{color:var(--text3);font-weight:400;font-size:11px;}
+.obra-total{display:flex;justify-content:space-between;font-size:12px;color:var(--text2);border-top:1px solid var(--border);padding-top:8px;margin-top:2px;}
+.obra-total strong{color:var(--text);}
+.empresa-summary{background:var(--surface);border:1px solid var(--accent);border-radius:var(--radius);padding:20px 24px;margin-bottom:22px;}
+.empresa-summary h2{font-size:15px;font-weight:700;margin-bottom:14px;color:var(--accent);}
+.empresa-kpis{display:flex;gap:28px;flex-wrap:wrap;}
+.ekpi{display:flex;flex-direction:column;gap:2px;}
+.ekpi label{font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:.5px;}
+.ekpi value{font-size:26px;font-weight:700;}
+.ekpi value.accent{color:var(--accent);}
+.ekpi value.green{color:var(--green);}
+.ekpi value.yellow{color:var(--yellow);}
+.ekpi value.red{color:var(--red);}
+.ekpi value.grey{color:var(--text3);}
+
+/* BUTTONS */
+.btn{display:inline-flex;align-items:center;gap:5px;padding:7px 14px;border-radius:var(--radius);font-size:13px;cursor:pointer;border:none;transition:all .15s;font-family:var(--font);}
+.btn-primary{background:var(--accent);color:#fff;}
+.btn-primary:hover{background:#3d6aee;}
+.btn-ghost{background:transparent;color:var(--text2);border:1px solid var(--border);}
+.btn-ghost:hover{border-color:var(--accent);color:var(--accent);}
+.btn-sm{padding:5px 10px;font-size:12px;}
+.btn-danger{background:transparent;color:var(--red);border:1px solid var(--border);}
+.btn-danger:hover{border-color:var(--red);}
+
+/* MODAL */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:300;align-items:center;justify-content:center;}
+.modal-overlay.open{display:flex;}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:24px;width:560px;max-width:96vw;max-height:88vh;overflow-y:auto;}
+.modal h3{font-size:16px;font-weight:700;margin-bottom:16px;}
+.modal-footer{display:flex;justify-content:flex-end;gap:8px;margin-top:18px;border-top:1px solid var(--border);padding-top:14px;}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.form-field{display:flex;flex-direction:column;gap:4px;}
+.form-field label{font-size:12px;color:var(--text3);}
+.form-field input,.form-field select,.form-field textarea{background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:8px 11px;border-radius:6px;font-size:13px;font-family:var(--font);}
+.form-field input:focus,.form-field select:focus,.form-field textarea:focus{outline:none;border-color:var(--accent);}
+
+/* IMPORT DROP ZONE */
+.drop-zone{background:var(--surface2);border:2px dashed var(--border);border-radius:var(--radius);padding:20px;text-align:center;cursor:pointer;transition:border-color .2s;margin:12px 0;}
+.drop-zone:hover{border-color:var(--accent);}
+.drop-zone p{color:var(--text2);font-size:13px;margin-top:6px;}
+.drop-zone .dz-icon{font-size:28px;}
+.import-ok{color:var(--green);font-size:13px;margin-top:6px;}
+.import-err{color:var(--red);font-size:13px;margin-top:6px;}
+
+/* IMPORT page */
+.import-box{background:var(--surface);border:2px dashed var(--border);border-radius:var(--radius);padding:26px;text-align:center;cursor:pointer;transition:border-color .2s;}
+.import-box:hover{border-color:var(--accent);}
+.import-box p{color:var(--text2);font-size:13px;margin-top:7px;}
+
+/* USUARIOS */
+.user-list{display:flex;flex-direction:column;gap:8px;}
+.user-row{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:10px 14px;}
+.user-row .uname{font-weight:600;font-size:13px;flex:1;}
+.user-row .upin{font-family:monospace;color:var(--text3);font-size:12px;}
+.user-row .uobra{font-size:12px;color:var(--accent2);background:rgba(124,95,255,.12);padding:2px 8px;border-radius:10px;}
+.user-row .urole{font-size:10px;font-weight:700;padding:2px 7px;border-radius:10px;}
+.user-row .urole.admin{background:var(--accent);color:#fff;}
+.user-row .urole.coordinador{background:#2a7a5a;color:#fff;}
+.user-row .urole.jefe{background:var(--accent2);color:#fff;}
+/* Multi-obra checkboxes */
+.obras-check-list{display:flex;flex-direction:column;gap:5px;max-height:180px;overflow-y:auto;background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:8px 10px;}
+.obras-check-list label{display:flex;align-items:center;gap:7px;font-size:13px;cursor:pointer;}
+.obras-check-list input[type=checkbox]{accent-color:var(--accent);width:14px;height:14px;cursor:pointer;}
+.obras-tags{display:flex;flex-wrap:wrap;gap:4px;}
+.pin-dots{letter-spacing:2px;}
+
+/* OBRA STATUS LIST (importar page) */
+.obra-status-row{display:flex;justify-content:space-between;align-items:center;background:var(--surface);border:1px solid var(--border);padding:10px 14px;border-radius:var(--radius);}
+
+.empty-state{text-align:center;padding:40px;color:var(--text3);}
+.empty-state h3{font-size:15px;color:var(--text2);margin-bottom:7px;}
+
+@media(max-width:600px){
+  .main{padding:12px;}
+  .form-grid{grid-template-columns:1fr;}
+  .empresa-kpis{gap:14px;}
+  header{padding:10px 14px;}
+}
+</style>
+</head>
+<body>
+
+<!-- LOADING SCREEN -->
+<div id="loading-screen" style="display:none;position:fixed;inset:0;background:var(--bg);z-index:600;align-items:center;justify-content:center;flex-direction:column;gap:14px">
+  <div class="logo" style="font-size:24px">Cert<span style="color:var(--text2);font-weight:400">Track</span></div>
+  <div style="font-size:13px;color:var(--text3)">Conectando con la nube...</div>
+  <div style="width:120px;height:3px;background:var(--surface2);border-radius:2px;overflow:hidden">
+    <div style="height:100%;width:40%;background:var(--accent);border-radius:2px;animation:loadbar 1.2s ease-in-out infinite"></div>
+  </div>
+</div>
+<style>
+@keyframes loadbar{0%{transform:translateX(-100%)}100%{transform:translateX(350%)}}
+</style>
+
+<!-- LOGIN SCREEN -->
+<div class="login-screen" id="login-screen">
+  <div class="login-card">
+    <div class="login-logo">Cert<span>Track</span></div>
+    <div class="login-sub">Seguimiento de certificados mensuales — Felanix</div>
+    <div class="login-field">
+      <label>Nombre de usuario</label>
+      <input type="text" id="login-name" placeholder="Tu nombre" autocomplete="off" onkeydown="if(event.key==='Enter')document.getElementById('login-pin').focus()">
+    </div>
+    <div class="login-field">
+      <label>PIN</label>
+      <input type="password" id="login-pin" placeholder="••••" maxlength="8" inputmode="numeric" onkeydown="if(event.key==='Enter')doLogin()">
+    </div>
+    <div class="login-err" id="login-err"></div>
+    <button class="login-btn" onclick="doLogin()">Ingresar</button>
+  </div>
+</div>
+
+<!-- APP -->
+<header id="app-header" style="display:none">
+  <div class="logo">Cert<span>Track</span></div>
+  <span style="color:var(--text3);font-size:12px" id="header-mes"></span>
+  <span id="sync-status" style="font-size:11px;color:var(--text3);margin-left:4px"></span>
+  <div class="user-chip" id="user-chip"></div>
+</header>
+
+<div class="tabs" id="tabs" style="display:none">
+  <div class="tab active" data-tab="obras">📋 Obras</div>
+  <div class="tab admin-only resumen-tab" data-tab="resumen">📊 Resumen empresa</div>
+  <div class="tab admin-only" data-tab="importar">⬆ Cash flow</div>
+  <div class="tab admin-only" data-tab="usuarios">👥 Usuarios</div>
+</div>
+
+<div class="main" id="app-main" style="display:none">
+
+  <!-- OBRAS -->
+  <div class="page active" id="page-obras">
+    <div class="selector-row" id="obra-selector-row">
+      <select id="obra-select"></select>
+      <div class="semana-btns" id="semana-btns">
+        <button class="sem-btn active" data-sem="1">Semana 1</button>
+        <button class="sem-btn" data-sem="2">Semana 2</button>
+        <button class="sem-btn" data-sem="3">Semana 3</button>
+        <button class="sem-btn" data-sem="4">Semana 4</button>
+      </div>
+      <button class="btn btn-ghost btn-sm" onclick="setAllPct(100)" title="Poner todos los ítems al 100%">✓ Todo al 100%</button>
+      <button class="btn btn-ghost btn-sm" onclick="clearSemana()" title="Limpiar todos los avances de esta semana" style="color:var(--text3)">✕ Limpiar</button>
+      <button class="btn btn-ghost" id="btn-nueva-obra" onclick="openNuevaObra()" style="display:none">+ Nueva obra</button>
+    </div>
+    <div id="obra-content"></div>
+  </div>
+
+  <!-- RESUMEN -->
+  <div class="page" id="page-resumen">
+    <div class="empresa-summary" id="empresa-summary"></div>
+    <p class="section-title">ESTADO POR OBRA</p>
+    <div class="resumen-grid" id="resumen-grid"></div>
+  </div>
+
+  <!-- IMPORTAR -->
+  <div class="page" id="page-importar">
+    <div style="max-width:580px">
+      <h2 style="font-size:17px;font-weight:700;margin-bottom:6px">Actualizar cash flow</h2>
+      <p style="color:var(--text2);font-size:13px;margin-bottom:18px">Importá el Excel actualizado de cada obra. La app lee la solapa <strong>Ingresos</strong> y toma la columna del mes seleccionado.</p>
+      <div class="form-grid" style="margin-bottom:14px">
+        <div class="form-field">
+          <label>Obra</label>
+          <select id="import-obra-select"></select>
+        </div>
+        <div class="form-field">
+          <label>Mes a importar</label>
+          <select id="import-mes-select">
+            <option value="ENERO">Enero</option><option value="FEBRERO">Febrero</option>
+            <option value="MARZO">Marzo</option><option value="ABRIL">Abril</option>
+            <option value="MAYO">Mayo</option><option value="JUNIO" selected>Junio</option>
+            <option value="JULIO">Julio</option><option value="AGOSTO">Agosto</option>
+            <option value="SEPTIEMBRE">Septiembre</option><option value="OCTUBRE">Octubre</option>
+            <option value="NOVIEMBRE">Noviembre</option><option value="DICIEMBRE">Diciembre</option>
+          </select>
+        </div>
+      </div>
+      <div class="import-box" onclick="document.getElementById('file-input-main').click()">
+        <div style="font-size:30px">📂</div>
+        <p>Hacé clic o arrastrá el Excel del cash flow</p>
+        <p style="font-size:11px;color:var(--text3);margin-top:3px">.xlsx</p>
+      </div>
+      <input type="file" id="file-input-main" accept=".xlsx" style="display:none" onchange="handleFileImport(this,'import-obra-select','import-mes-select','import-status-main',false)">
+      <div id="import-status-main" style="margin-top:8px;font-size:13px"></div>
+      <div style="margin-top:24px;padding-top:18px;border-top:1px solid var(--border)">
+        <p class="section-title">OBRAS CARGADAS</p>
+        <div id="import-obras-list" style="display:flex;flex-direction:column;gap:7px;margin-top:10px"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- USUARIOS -->
+  <div class="page" id="page-usuarios">
+    <div style="max-width:680px">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+        <h2 style="font-size:17px;font-weight:700">Gestión de usuarios</h2>
+        <button class="btn btn-primary btn-sm" onclick="openNuevoUsuario()">+ Nuevo usuario</button>
+      </div>
+      <p style="font-size:13px;color:var(--text2);margin-bottom:16px">Cada usuario solo ve la obra que tiene asignada. El administrador ve todo.</p>
+      <div class="user-list" id="user-list"></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- MODAL NUEVA OBRA -->
+<div class="modal-overlay" id="modal-nueva-obra">
+  <div class="modal">
+    <h3>Nueva obra</h3>
+    <div class="form-grid">
+      <div class="form-field" style="grid-column:1/-1">
+        <label>Nombre de la obra *</label>
+        <input type="text" id="nueva-nombre" placeholder="Ej: Torres Palermo — Etapa I">
+      </div>
+      <div class="form-field">
+        <label>Nombre corto</label>
+        <input type="text" id="nueva-short" placeholder="Ej: Palermo">
+      </div>
+    </div>
+
+    <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--border)">
+      <p style="font-size:13px;font-weight:600;margin-bottom:4px">Importar ítems desde cash flow</p>
+      <p style="font-size:12px;color:var(--text3);margin-bottom:10px">Subí el Excel del cash flow para cargar el itemizado automáticamente.</p>
+      <div class="form-field" style="margin-bottom:10px">
+        <label>Mes a tomar</label>
+        <select id="nueva-mes-select">
+          <option value="ENERO">Enero</option><option value="FEBRERO">Febrero</option>
+          <option value="MARZO">Marzo</option><option value="ABRIL">Abril</option>
+          <option value="MAYO">Mayo</option><option value="JUNIO" selected>Junio</option>
+          <option value="JULIO">Julio</option><option value="AGOSTO">Agosto</option>
+          <option value="SEPTIEMBRE">Septiembre</option><option value="OCTUBRE">Octubre</option>
+          <option value="NOVIEMBRE">Noviembre</option><option value="DICIEMBRE">Diciembre</option>
+        </select>
+      </div>
+      <div class="drop-zone" onclick="document.getElementById('file-input-nueva').click()">
+        <div class="dz-icon">📂</div>
+        <p id="nueva-dz-label">Hacé clic para elegir el Excel del cash flow</p>
+      </div>
+      <input type="file" id="file-input-nueva" accept=".xlsx" style="display:none"
+        onchange="handleFileImport(this,null,'nueva-mes-select','nueva-import-status',true)">
+      <div id="nueva-import-status" style="font-size:12px;margin-top:4px"></div>
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('modal-nueva-obra')">Cancelar</button>
+      <button class="btn btn-primary" onclick="saveNuevaObra()">Guardar obra</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL NUEVO USUARIO -->
+<div class="modal-overlay" id="modal-nuevo-usuario">
+  <div class="modal" style="width:460px">
+    <h3 id="modal-usuario-title">Nuevo usuario</h3>
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <div class="form-field">
+        <label>Nombre completo *</label>
+        <input type="text" id="nu-nombre" placeholder="Ej: Eduardo Suarez">
+      </div>
+      <div class="form-field">
+        <label>PIN (4–8 dígitos) *</label>
+        <input type="password" id="nu-pin" placeholder="••••" maxlength="8" inputmode="numeric">
+      </div>
+      <div class="form-field">
+        <label>Rol</label>
+        <select id="nu-rol" onchange="toggleObraField()">
+          <option value="jefe">Jefe de Obra</option>
+          <option value="coordinador">Coordinador</option>
+          <option value="admin">Administrador (ve todo)</option>
+        </select>
+      </div>
+      <div class="form-field" id="nu-obra-field">
+        <label>Obras asignadas * <span style="font-size:11px;color:var(--text3)">(podés seleccionar varias)</span></label>
+        <div class="obras-check-list" id="nu-obras-checks"></div>
+      </div>
+    </div>
+    <div id="nu-err" style="color:var(--red);font-size:12px;min-height:18px;margin-top:6px"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('modal-nuevo-usuario')">Cancelar</button>
+      <button class="btn btn-primary" onclick="saveUsuario()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="file-input-hidden" accept=".xlsx" style="display:none">
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+// ==================== INITIAL DATA ====================
+const INITIAL_DATA = {"Echeverría 840":{"shortName":"Echeverría","items":[{"item":"1.5","concepto":"Defensas perimetrales y bandejas","un":"UG","cantidad":1.0,"precio_total":17863730.01,"pct_mes":0.01,"monto_mes":178637.3},{"item":"1.18","concepto":"Llaveros","un":"UG","cantidad":1.0,"precio_total":622853.6,"pct_mes":0.1,"monto_mes":62285.36},{"item":"1.19","concepto":"Protecciones de pisos, carpinterias, muebles, mármoles, etc","un":"UG","cantidad":1.0,"precio_total":2480767.34,"pct_mes":0.06,"monto_mes":148846.04},{"item":"1.22","concepto":"Replanteo y nivelación","un":"UG","cantidad":1.0,"precio_total":1538501.64,"pct_mes":0.03,"monto_mes":46155.05},{"item":"2.2","concepto":"Picado de revoques exteriores","un":"m2","cantidad":342.0,"precio_total":1058189.04,"pct_mes":0.2,"monto_mes":211637.81},{"item":"5.1","concepto":"07.01A - Ladrillo hueco cerámico 8x18x33","un":"m2","cantidad":7117.2,"precio_total":26362108.8,"pct_mes":0.01,"monto_mes":263621.09},{"item":"5.2","concepto":"07.01B - Ladrillo hueco portante 12","un":"m2","cantidad":5234.0,"precio_total":29316680.8,"pct_mes":0.01,"monto_mes":293166.81},{"item":"5.3","concepto":"07.01C - Ladrillo hueco cerámico 18x18x33","un":"m2","cantidad":588.0,"precio_total":3381858.48,"pct_mes":0.01,"monto_mes":33818.58},{"item":"5.4","concepto":"07.01D - Ladrillo hueco ceramico 4x18x33","un":"m2","cantidad":743.0,"precio_total":2201821.06,"pct_mes":0.02,"monto_mes":44036.42},{"item":"5.5","concepto":"07.04B - Ladrillo comun e=0.3m","un":"m2","cantidad":1072.0,"precio_total":6769465.6,"pct_mes":0.01,"monto_mes":67694.66},{"item":"6.4","concepto":"Sombreretes para conductos de palieres de piso","un":"UG","cantidad":1.0,"precio_total":526368.06,"pct_mes":0.3,"monto_mes":157910.42},{"item":"6.5","concepto":"Sombreretes para conductos COVE simples","un":"UG","cantidad":1.0,"precio_total":526368.06,"pct_mes":0.3,"monto_mes":157910.42},{"item":"7.4","concepto":"Colocacion de barandas y pasamanos en escaleras","un":"UG","cantidad":1.0,"precio_total":3462691.97,"pct_mes":0.2,"monto_mes":692538.39},{"item":"8.3","concepto":"Membrana liquida tipo Sikalastic 612 reforzada con 4 manos de malla no tejida de poliester Sika Tex 75 Sarnafil F610/12 Felt de 1.2","un":"m2","cantidad":266.0,"precio_total":1472860.62,"pct_mes":0.01,"monto_mes":14728.61},{"item":"8.7","concepto":"Membrana de PVC tipo Sika Sarnafil F610/12 Felt e:1.2mm en PB y bajo jardines","un":"m2","cantidad":1496.0,"precio_total":13905409.76,"pct_mes":0.1,"monto_mes":1390540.98},{"item":"8.14","concepto":"Sellado perimetral de canaletas de piso en rejillas metalicas de 3er SS con Sikasil C","un":"m.l.","cantidad":36.0,"precio_total":52535.88,"pct_mes":0.02,"monto_mes":1050.72},{"item":"9.1","concepto":"Contrapiso alivianado sobre losa","un":"m2","cantidad":1982.0,"precio_total":8365189.56,"pct_mes":0.01,"monto_mes":83651.9},{"item":"9.2","concepto":"11.05 - Contrapiso de H° con malla sobre losa SP fratazado con helicoptero","un":"m2","cantidad":2716.0,"precio_total":17177369.16,"pct_mes":0.1,"monto_mes":1717736.92},{"item":"10.1","concepto":"Carpeta bajo membrana","un":"m2","cantidad":2726.0,"precio_total":9934743.44,"pct_mes":0.01,"monto_mes":99347.43},{"item":"10.2","concepto":"Carpeta sobre membrana e:3cm","un":"m2","cantidad":4461.0,"precio_total":16257846.84,"pct_mes":0.01,"monto_mes":162578.47},{"item":"10.3","concepto":"Base de nivelacion Sika grout 212 bajo premarcos y carpinterias de exteriores de balcones y terrazas","un":"m2","cantidad":888.0,"precio_total":3421286.4,"pct_mes":0.01,"monto_mes":34212.86},{"item":"11.1","concepto":"13.01 - Revoque interior grueso y fino 2 en 1 para enduir","un":"m2","cantidad":3925.0,"precio_total":11143938.5,"pct_mes":0.01,"monto_mes":111439.39},{"item":"11.2","concepto":"13.02 - Revoque grueso hidrofugo interior b/revestimientos h=2,40 baños / h=0,60 cocinas","un":"m2","cantidad":4488.0,"precio_total":13671570.0,"pct_mes":0.01,"monto_mes":136715.7},{"item":"11.4","concepto":"13.05 - Enlucido proyectado Yeso monocapa","un":"m2","cantidad":17567.0,"precio_total":57150194.09,"pct_mes":0.03,"monto_mes":1714505.82},{"item":"11.5","concepto":"Cantonera (yeso)","un":"m.l.","cantidad":3900.0,"precio_total":3391089.0,"pct_mes":0.03,"monto_mes":101732.67},{"item":"11.6","concepto":"Aristas (yeso)","un":"m.l.","cantidad":366.0,"precio_total":318240.66,"pct_mes":0.03,"monto_mes":9547.22},{"item":"11.7","concepto":"Buña en revoque de yeso en encuentro con losa de H° V°","un":"m.l.","cantidad":2360.0,"precio_total":2449892.4,"pct_mes":0.03,"monto_mes":73496.77},{"item":"11.8","concepto":"Repaso de revoque en medianeras existentes","un":"m2","cantidad":340.0,"precio_total":623696.0,"pct_mes":0.2,"monto_mes":124739.2},{"item":"11.9","concepto":"Revestimiento exterior Tarquini Neoparis (incl hidrofugo y grueso)","un":"m2","cantidad":2083.0,"precio_total":17465059.31,"pct_mes":0.05,"monto_mes":873252.97},{"item":"11.10","concepto":"Maquillaje H° V°","un":"m2","cantidad":2075.0,"precio_total":3014746.75,"pct_mes":0.015,"monto_mes":45221.2},{"item":"12.1","concepto":"15.02 - Emprolijado de cielorraso de Hormigon visto","un":"m2","cantidad":16208.0,"precio_total":19082975.04,"pct_mes":0.015,"monto_mes":286244.63},{"item":"13.2","concepto":"14.02A - Revestimiento porcelanato San Lorenzo NET blanco 28x57,7cm","un":"m2","cantidad":455.0,"precio_total":3848157.95,"pct_mes":0.025,"monto_mes":96203.95},{"item":"13.4","concepto":"14.04B - Revestimiento porcelanato Ilva Burlington ice 120x60cm","un":"m2","cantidad":2706.0,"precio_total":24305724.96,"pct_mes":0.025,"monto_mes":607643.12},{"item":"13.6","concepto":"Revestimiento Neolith Textil black e:6mm (alternativa)","un":"m2","cantidad":621.0,"precio_total":30782063.34,"pct_mes":0.01,"monto_mes":307820.63},{"item":"14.1","concepto":"17.01D - Piso losa fratazada con ventilador","un":"m2","cantidad":5324.0,"precio_total":9897369.24,"pct_mes":0.04,"monto_mes":395894.77},{"item":"14.3","concepto":"Solado de carpeta de cemento - espina de pescado","un":"m2","cantidad":850.0,"precio_total":3097774.0,"pct_mes":0.15,"monto_mes":464666.1},{"item":"14.5","concepto":"17.03C - Piso porcelanato PORTINARI Batutto SGR mate 100x100","un":"m2","cantidad":2322.5,"precio_total":21538772.1,"pct_mes":0.025,"monto_mes":538469.3},{"item":"14.10","concepto":"17.03B - Piso porcelanato ILVA BURLONGTON ICE","un":"m2","cantidad":661.0,"precio_total":5937207.76,"pct_mes":0.025,"monto_mes":148430.19},{"item":"14.11","concepto":"17.03A - Piso porcelanato ILVA ECOLAND","un":"m2","cantidad":78.0,"precio_total":742628.64,"pct_mes":0.025,"monto_mes":18565.72},{"item":"16.1","concepto":"Alzada escalera H°V°","un":"m2","cantidad":200.0,"precio_total":416728.0,"pct_mes":0.05,"monto_mes":20836.4},{"item":"16.2","concepto":"19.02 - Cemento rodillado - Escalera","un":"m2","cantidad":388.0,"precio_total":1556799.56,"pct_mes":0.05,"monto_mes":77839.98},{"item":"16.5","concepto":"Nariz metalica en escaleras","un":"m.l.","cantidad":1500.0,"precio_total":1440720.0,"pct_mes":0.05,"monto_mes":72036.0},{"item":"17.1","concepto":"Enduido completo   pintura latex semi mate ALBA o SHERWIN WILLIAMS - muros interiores","un":"m2","cantidad":6390.0,"precio_total":10252691.1,"pct_mes":0.06,"monto_mes":615161.47},{"item":"17.2","concepto":"Enduido completo   pintura latex satinado ALBA o SHERWIN WILLIAMS - muros interiores","un":"m2","cantidad":14135.0,"precio_total":25763581.8,"pct_mes":0.06,"monto_mes":1545814.91},{"item":"17.3","concepto":"Enduido completo   pintura latex ALBA o SHERWIN WILLIAMS - cielorrasos","un":"m2","cantidad":2858.0,"precio_total":4223066.54,"pct_mes":0.06,"monto_mes":253383.99},{"item":"17.4","concepto":"Proteccion de hormigon visto Sikaguard - 700S en cielorrasos","un":"m2","cantidad":15839.0,"precio_total":21916424.3,"pct_mes":0.01,"monto_mes":219164.24},{"item":"17.5","concepto":"Laca poliuretanica de base solvente Glarurit linea 22 color negro en herrerias","un":"m.l.","cantidad":1145.0,"precio_total":2988060.7,"pct_mes":0.1,"monto_mes":298806.07},{"item":"17.6","concepto":"Esmalte sintetico semi mate color a definir en puertas de chapa","un":"m2","cantidad":491.0,"precio_total":1392068.47,"pct_mes":0.1,"monto_mes":139206.85},{"item":"17.8","concepto":"Esmalte sintetico al aguarras - satinado pintura puertas","un":"m2","cantidad":1641.0,"precio_total":4652513.97,"pct_mes":0.1,"monto_mes":465251.4},{"item":"17.9","concepto":"Antioxido, 2 manos   esmalte sintetico color a definir - 2 manos en barandas y pasamanos","un":"m.l.","cantidad":649.0,"precio_total":1840025.33,"pct_mes":0.1,"monto_mes":184002.53},{"item":"18.1","concepto":"08.01C - Cielorraso est 35mm c/placa estandar 12,5mm - incl masillado compl","un":"m2","cantidad":1943.0,"precio_total":9406101.86,"pct_mes":0.03,"monto_mes":282183.06},{"item":"18.2","concepto":"08.01C - Cielorraso est 35mm c/placa verde 12,5mm - incl masillado completo","un":"m2","cantidad":909.0,"precio_total":4818727.17,"pct_mes":0.03,"monto_mes":144561.82},{"item":"18.8","concepto":"Calado de artefactos para iluminacion","un":"U","cantidad":680.0,"precio_total":308135.2,"pct_mes":0.03,"monto_mes":9244.06},{"item":"20.2","concepto":"B01b - Baranda metalica s/detalle pliego","un":"m.l.","cantidad":76.0,"precio_total":1212571.64,"pct_mes":0.12,"monto_mes":145508.6},{"item":"20.3","concepto":"B01c - Baranda metalica s/detalle pliego","un":"m.l.","cantidad":12.0,"precio_total":191458.68,"pct_mes":0.15,"monto_mes":28718.8},{"item":"20.5","concepto":"B03 - Baranda metalica s/detalle pliego","un":"m.l.","cantidad":151.0,"precio_total":3220839.06,"pct_mes":0.12,"monto_mes":386500.69},{"item":"20.6","concepto":"B10 - Pasamanos metalico para escaleras s/detalle pliego","un":"m.l.","cantidad":449.0,"precio_total":6704036.96,"pct_mes":0.15,"monto_mes":1005605.54},{"item":"20.7","concepto":"B11 - Baranda metalica para escalera de evacuacion s/detalle","un":"m.l.","cantidad":200.0,"precio_total":4266012.0,"pct_mes":0.1,"monto_mes":426601.2},{"item":"20.8","concepto":"B12 - Baranda metalica en departamentos s/detalle pleigo","un":"m.l.","cantidad":84.0,"precio_total":1791725.04,"pct_mes":0.1,"monto_mes":179172.5},{"item":"20.14","concepto":"H21 - Planchuela metalica 15x2cm fijada a lat. de viga de balcon c/soperas cada 2,5m","un":"m.l.","cantidad":407.0,"precio_total":2025647.14,"pct_mes":0.05,"monto_mes":101282.36},{"item":"23.8","concepto":"H01 - PS1 - Proteccion solar Quadrobrise de Hunter Douglas 25x75 (colores a definir)","un":"m2","cantidad":401.0,"precio_total":20269030.21,"pct_mes":0.1,"monto_mes":2026903.02},{"item":"27.1","concepto":"Inodoro corto Ferrum Marina blanco","un":"U","cantidad":172.0,"precio_total":7916238.08,"pct_mes":0.02,"monto_mes":158324.76},{"item":"27.2","concepto":"Tapa para inodoro corto Ferrum linea Marina blanco","un":"U","cantidad":172.0,"precio_total":3562305.76,"pct_mes":0.02,"monto_mes":71246.12},{"item":"27.3","concepto":"Bidet Ferrum Marina blanco","un":"U","cantidad":118.0,"precio_total":4752044.08,"pct_mes":0.02,"monto_mes":95040.88},{"item":"27.4","concepto":"Inodoro corto Ferrum Trento blanco","un":"U","cantidad":45.0,"precio_total":1708664.4,"pct_mes":0.02,"monto_mes":34173.29},{"item":"27.5","concepto":"Tapa para inodoro corto Ferrum Trento blanco","un":"U","cantidad":45.0,"precio_total":610977.15,"pct_mes":0.02,"monto_mes":12219.54},{"item":"27.10","concepto":"Bacha para baño suite de apoyo rectangular Duravit 50x38cm o similar","un":"U","cantidad":162.0,"precio_total":9319989.6,"pct_mes":0.02,"monto_mes":186399.79},{"item":"27.11","concepto":"Bacha para baño Duravit Durasquare blanca de sopreponer 60x34,5","un":"U","cantidad":12.0,"precio_total":828443.52,"pct_mes":0.02,"monto_mes":16568.87},{"item":"27.12","concepto":"Bacha para baño Ferrum Avignion de 50cm con vanitory","un":"U","cantidad":33.0,"precio_total":1215050.43,"pct_mes":0.02,"monto_mes":24301.01},{"item":"27.13","concepto":"Lavamanos Ferrum Marina 85cm","un":"U","cantidad":10.0,"precio_total":978023.5,"pct_mes":0.02,"monto_mes":19560.47},{"item":"27.14","concepto":"Pileta de cocina Johnson Quadra Q71","un":"U","cantidad":55.0,"precio_total":1708664.65,"pct_mes":0.02,"monto_mes":34173.29},{"item":"27.15","concepto":"Pileta de lavadero Johnson LN50","un":"U","cantidad":38.0,"precio_total":655850.74,"pct_mes":0.02,"monto_mes":13117.01},{"item":"27.16","concepto":"Grifería cocinas y lavadero Hansgrohe Focus M41 monocomando","un":"U","cantidad":92.0,"precio_total":7939250.4,"pct_mes":0.03,"monto_mes":238177.51},{"item":"27.17","concepto":"Grifería lavatorio Hansgrohe Vernis blend","un":"U","cantidad":168.0,"precio_total":7152228.72,"pct_mes":0.01,"monto_mes":71522.29},{"item":"27.18","concepto":"Grifería bidet Hansgrohe Vernis blend","un":"U","cantidad":118.0,"precio_total":5023589.22,"pct_mes":0.03,"monto_mes":150707.68},{"item":"27.19","concepto":"Griferia ducha Hansgrohe Vernis blend","un":"U","cantidad":118.0,"precio_total":14934994.5,"pct_mes":0.01,"monto_mes":149349.95},{"item":"27.20","concepto":"Griferia lavatorio monocomando FV Puelo","un":"U","cantidad":30.0,"precio_total":517776.9,"pct_mes":0.01,"monto_mes":5177.77},{"item":"27.21","concepto":"Griferia ducha monocomando FV Puelo","un":"U","cantidad":30.0,"precio_total":828443.4,"pct_mes":0.01,"monto_mes":8284.43},{"item":"27.22","concepto":"Griferia lavatorio FV Melody","un":"U","cantidad":17.0,"precio_total":547693.08,"pct_mes":0.02,"monto_mes":10953.86},{"item":"27.23","concepto":"Griferia ducha FV Melody","un":"U","cantidad":15.0,"precio_total":517777.2,"pct_mes":0.02,"monto_mes":10355.54},{"item":"28.1","concepto":"Colocación de receptaculos de bañeras","un":"U","cantidad":118.0,"precio_total":2133241.76,"pct_mes":0.02,"monto_mes":42664.84},{"item":"28.2","concepto":"Colocacion de receptaculos de ducha","un":"U","cantidad":14.0,"precio_total":253096.48,"pct_mes":0.1,"monto_mes":25309.65},{"item":"28.3","concepto":"Amure de gabinete de hidrantes en chapa de acero","un":"U","cantidad":50.0,"precio_total":542525.5,"pct_mes":0.2,"monto_mes":108505.1},{"item":"29.2.1","concepto":"PPS - Diam 110mm","un":"m.l.","cantidad":2770.0,"precio_total":8631430.8,"pct_mes":0.01,"monto_mes":86314.31},{"item":"29.2.5","concepto":"PPS - Diam 32mm (para desagües condensado)","un":"m.l.","cantidad":270.0,"precio_total":90142.2,"pct_mes":0.01,"monto_mes":901.42},{"item":"29.6.1","concepto":"Boca Ø63mm c/tapa 15 x 15 cm de PPS, susp. en banquina/contrapiso","un":"U","cantidad":56.0,"precio_total":122564.4,"pct_mes":0.01,"monto_mes":1225.64},{"item":"29.7.1","concepto":"Pileta Ø63mm de PPS con reja 15x15cm, suspendida o en contrapiso","un":"U","cantidad":248.0,"precio_total":563761.04,"pct_mes":0.01,"monto_mes":5637.61},{"item":"29.8.1","concepto":"Sifon de Ø50mm p/pileta de cocina doble","un":"U","cantidad":52.0,"precio_total":139889.88,"pct_mes":0.01,"monto_mes":1398.9},{"item":"29.8.2","concepto":"Sifon de Ø40mm de PP de pared para lavarropas o lavavajillas","un":"U","cantidad":80.0,"precio_total":221981.6,"pct_mes":0.02,"monto_mes":4439.63},{"item":"29.10.1","concepto":"Valvula bronce de Ø76mm","un":"U","cantidad":4.0,"precio_total":125383.6,"pct_mes":0.1,"monto_mes":12538.36},{"item":"29.10.2","concepto":"Valvula bronce de Ø50mm","un":"U","cantidad":8.0,"precio_total":189930.16,"pct_mes":0.1,"monto_mes":18993.02},{"item":"29.11.1","concepto":"Valvula retencion Ø76mm","un":"U","cantidad":4.0,"precio_total":89771.72,"pct_mes":0.1,"monto_mes":8977.17},{"item":"29.11.2","concepto":"Valvula retencion Ø50mm","un":"U","cantidad":8.0,"precio_total":146899.12,"pct_mes":0.1,"monto_mes":14689.91},{"item":"29.12.1","concepto":"Canaletas impermeables con reja para acceso vehicular","un":"m.l.","cantidad":15.0,"precio_total":222574.5,"pct_mes":0.1,"monto_mes":22257.45},{"item":"29.12.2","concepto":"Canaletas impermeables con reja para sectores parquizados","un":"m.l.","cantidad":42.0,"precio_total":467406.66,"pct_mes":0.15,"monto_mes":70111.0},{"item":"30.2.1","concepto":"CAF - Øint 100mm","un":"m.l.","cantidad":25.0,"precio_total":242532.0,"pct_mes":0.1,"monto_mes":24253.2},{"item":"30.2.2","concepto":"CAF - Øint 76mm","un":"m.l.","cantidad":52.0,"precio_total":414730.68,"pct_mes":0.1,"monto_mes":41473.07},{"item":"30.2.3","concepto":"CAF - Øint 63mm","un":"m.l.","cantidad":85.0,"precio_total":613348.95,"pct_mes":0.1,"monto_mes":61334.89},{"item":"30.2.4","concepto":"CAF - Øint 50mm","un":"m.l.","cantidad":165.0,"precio_total":780524.25,"pct_mes":0.1,"monto_mes":78052.43},{"item":"30.4.1","concepto":"CPAF - Øint 38mm","un":"m.l.","cantidad":550.0,"precio_total":1381671.5,"pct_mes":0.01,"monto_mes":13816.72},{"item":"30.4.2","concepto":"CPAF - Øint 32mm","un":"m.l.","cantidad":448.0,"precio_total":1002453.76,"pct_mes":0.01,"monto_mes":10024.54},{"item":"30.4.3","concepto":"CPAF - Øint 25mm","un":"m.l.","cantidad":610.0,"precio_total":1301587.5,"pct_mes":0.01,"monto_mes":13015.88},{"item":"30.4.4","concepto":"CPAF - Øint 19mm","un":"m.l.","cantidad":895.0,"precio_total":1726446.05,"pct_mes":0.01,"monto_mes":17264.46},{"item":"30.4.5","concepto":"CPAF - Øint 13mm","un":"m.l.","cantidad":2850.0,"precio_total":4178185.5,"pct_mes":0.01,"monto_mes":41781.86},{"item":"30.5.1","concepto":"CPAC - Øint 38mm","un":"m.l.","cantidad":410.0,"precio_total":1201533.7,"pct_mes":0.01,"monto_mes":12015.34},{"item":"30.5.2","concepto":"CPAC - Øint 32mm","un":"m.l.","cantidad":390.0,"precio_total":1027182.0,"pct_mes":0.01,"monto_mes":10271.82},{"item":"30.5.3","concepto":"CPAC - Øint 25mm","un":"m.l.","cantidad":390.0,"precio_total":940375.8,"pct_mes":0.01,"monto_mes":9403.76},{"item":"30.5.4","concepto":"CPAC - Øint 19mm","un":"m.l.","cantidad":680.0,"precio_total":1311713.2,"pct_mes":0.01,"monto_mes":13117.13},{"item":"30.5.5","concepto":"CPAC - Øint 13mm","un":"m.l.","cantidad":2040.0,"precio_total":2990701.2,"pct_mes":0.01,"monto_mes":29907.01},{"item":"30.6.1","concepto":"CDT - Øint 38mm","un":"U","cantidad":4.0,"precio_total":347216.2,"pct_mes":0.05,"monto_mes":17360.81},{"item":"30.6.2","concepto":"CDT - Øint 32mm","un":"U","cantidad":6.0,"precio_total":440697.48,"pct_mes":0.05,"monto_mes":22034.87},{"item":"30.6.3","concepto":"CDT - Øint 25mm","un":"U","cantidad":4.0,"precio_total":231477.44,"pct_mes":0.05,"monto_mes":11573.87},{"item":"30.8.2","concepto":"VEB - Ø63mm","un":"U","cantidad":4.0,"precio_total":94003.6,"pct_mes":0.1,"monto_mes":9400.36},{"item":"30.8.3","concepto":"VEB - Ø50mm","un":"U","cantidad":12.0,"precio_total":199872.0,"pct_mes":0.05,"monto_mes":9993.6},{"item":"30.8.4","concepto":"VEB - Ø38mm","un":"U","cantidad":20.0,"precio_total":165091.0,"pct_mes":0.05,"monto_mes":8254.55},{"item":"30.9.1","concepto":"VRB - Ø38mm","un":"U","cantidad":8.0,"precio_total":59056.4,"pct_mes":0.03,"monto_mes":1771.69},{"item":"30.9.2","concepto":"VRB - Ø19mm","un":"U","cantidad":12.0,"precio_total":35398.32,"pct_mes":0.03,"monto_mes":1061.95},{"item":"30.9.3","concepto":"VRB - Ø13mm","un":"U","cantidad":24.0,"precio_total":51210.0,"pct_mes":0.03,"monto_mes":1536.3},{"item":"30.10.1","concepto":"VGB - Ø13mm","un":"U","cantidad":12.0,"precio_total":59436.36,"pct_mes":0.05,"monto_mes":2971.82},{"item":"30.13.1","concepto":"LLPC - Ø19mm","un":"U","cantidad":62.0,"precio_total":189790.68,"pct_mes":0.02,"monto_mes":3795.81},{"item":"30.13.2","concepto":"LLPC - Ø13mm","un":"U","cantidad":340.0,"precio_total":933330.6,"pct_mes":0.02,"monto_mes":18666.61},{"item":"31.1","concepto":"De inodoro","un":"U","cantidad":214.0,"precio_total":853547.56,"pct_mes":0.08,"monto_mes":68283.8},{"item":"31.2","concepto":"De bidet","un":"U","cantidad":180.0,"precio_total":901425.6,"pct_mes":0.08,"monto_mes":72114.05},{"item":"31.3","concepto":"De griferia y descarga de bacha","un":"U","cantidad":220.0,"precio_total":1264964.8,"pct_mes":0.08,"monto_mes":101197.18},{"item":"31.4","concepto":"De griferia y descarga de pileta de lavar","un":"U","cantidad":40.0,"precio_total":77930.8,"pct_mes":0.08,"monto_mes":6234.46},{"item":"31.5","concepto":"De griferia, sifon y descarga de pileta de cocina","un":"U","cantidad":56.0,"precio_total":181810.72,"pct_mes":0.08,"monto_mes":14544.86},{"item":"31.6","concepto":"De griferia y descarga de bañera","un":"U","cantidad":180.0,"precio_total":798064.2,"pct_mes":0.08,"monto_mes":63845.14},{"item":"31.7","concepto":"De griferia de ducha","un":"U","cantidad":40.0,"precio_total":177347.6,"pct_mes":0.08,"monto_mes":14187.81},{"item":"33.1","concepto":"Instalacion completa piscina","un":"UG","cantidad":1.0,"precio_total":2739593.92,"pct_mes":0.05,"monto_mes":136979.7},{"item":"34.4.4","concepto":"Caño acero epoxi - Ø51mm","un":"m.l.","cantidad":70.0,"precio_total":1506087.8,"pct_mes":0.075,"monto_mes":112956.58},{"item":"34.4.5","concepto":"Caño acero epoxi - Ø38mm","un":"m.l.","cantidad":50.0,"precio_total":785540.0,"pct_mes":0.05,"monto_mes":39277.0},{"item":"34.4.6","concepto":"Caño acero epoxi - Ø25mm","un":"m.l.","cantidad":2500.0,"precio_total":5657125.0,"pct_mes":0.05,"monto_mes":282856.25},{"item":"36.1.6","concepto":"Camara de inspeccion de jabalina","un":"U","cantidad":16.0,"precio_total":137501.6,"pct_mes":0.05,"monto_mes":6875.08},{"item":"36.2.1","concepto":"Jabalina PAT 3/4 x 1,5m c/tomacable","un":"U","cantidad":8.0,"precio_total":21268.32,"pct_mes":0.1,"monto_mes":2126.83},{"item":"36.2.2","concepto":"Jabalina PAT 3/4 x 3m c/tomacable","un":"U","cantidad":8.0,"precio_total":107825.04,"pct_mes":0.1,"monto_mes":10782.5},{"item":"36.2.3","concepto":"Jabalina PAT 3/4 x 6m c/tomacable","un":"U","cantidad":8.0,"precio_total":129093.2,"pct_mes":0.1,"monto_mes":12909.32},{"item":"36.7.1","concepto":"Tablero TSA-SET-1","un":"U","cantidad":1.0,"precio_total":192058.27,"pct_mes":0.1,"monto_mes":19205.83},{"item":"36.7.2","concepto":"Tablero TSA-GE","un":"U","cantidad":1.0,"precio_total":282174.96,"pct_mes":0.1,"monto_mes":28217.5},{"item":"36.7.3","concepto":"Tablero TS-3SS","un":"U","cantidad":1.0,"precio_total":402488.83,"pct_mes":0.1,"monto_mes":40248.88},{"item":"36.7.4","concepto":"Tablero TS-2SS","un":"U","cantidad":1.0,"precio_total":402488.83,"pct_mes":0.1,"monto_mes":40248.88},{"item":"36.7.5","concepto":"Tablero TS-1SS","un":"U","cantidad":1.0,"precio_total":402488.83,"pct_mes":0.1,"monto_mes":40248.88},{"item":"36.7.6","concepto":"Tablero TS-PB1","un":"U","cantidad":1.0,"precio_total":402488.83,"pct_mes":0.1,"monto_mes":40248.88},{"item":"36.7.7","concepto":"Tablero TS-PB2","un":"U","cantidad":1.0,"precio_total":402488.83,"pct_mes":0.1,"monto_mes":40248.88},{"item":"36.7.8","concepto":"Tablero TS-SUM1","un":"U","cantidad":1.0,"precio_total":402488.83,"pct_mes":0.1,"monto_mes":40248.88},{"item":"36.7.9","concepto":"Tablero TS-SUM2","un":"U","cantidad":1.0,"precio_total":402488.83,"pct_mes":0.1,"monto_mes":40248.88},{"item":"36.7.10","concepto":"Tablero TS-SUM3","un":"U","cantidad":1.0,"precio_total":402488.83,"pct_mes":0.1,"monto_mes":40248.88},{"item":"36.7.11","concepto":"Tablero TS-AME1","un":"U","cantidad":1.0,"precio_total":402488.83,"pct_mes":0.1,"monto_mes":40248.88},{"item":"36.7.12","concepto":"Tablero TS-AME2","un":"U","cantidad":1.0,"precio_total":402488.83,"pct_mes":0.1,"monto_mes":40248.88},{"item":"36.7.13","concepto":"Tablero TS-ESC","un":"U","cantidad":1.0,"precio_total":402488.83,"pct_mes":0.1,"monto_mes":40248.88},{"item":"36.7.14","concepto":"Tablero TS-PARKING","un":"U","cantidad":1.0,"precio_total":402488.83,"pct_mes":0.1,"monto_mes":40248.88},{"item":"36.7.15","concepto":"Tablero TS-IL-EXT","un":"U","cantidad":1.0,"precio_total":402488.83,"pct_mes":0.1,"monto_mes":40248.88},{"item":"36.7.16","concepto":"Tablero TS-D1","un":"U","cantidad":6.0,"precio_total":529133.7,"pct_mes":0.1,"monto_mes":52913.37},{"item":"36.7.17","concepto":"Tablero TS-D2","un":"U","cantidad":2.0,"precio_total":176377.9,"pct_mes":0.1,"monto_mes":17637.79},{"item":"36.7.18","concepto":"Tablero TS-D3","un":"U","cantidad":3.0,"precio_total":264566.85,"pct_mes":0.1,"monto_mes":26456.68},{"item":"36.7.19","concepto":"Tablero TS-D4","un":"U","cantidad":7.0,"precio_total":617322.65,"pct_mes":0.1,"monto_mes":61732.27},{"item":"36.7.20","concepto":"Tablero TS-D5","un":"U","cantidad":8.0,"precio_total":705511.6,"pct_mes":0.1,"monto_mes":70551.16},{"item":"36.7.21","concepto":"Tablero TS-D6","un":"U","cantidad":2.0,"precio_total":176377.9,"pct_mes":0.1,"monto_mes":17637.79},{"item":"36.7.22","concepto":"Tablero TS-DU1","un":"U","cantidad":2.0,"precio_total":176377.9,"pct_mes":0.1,"monto_mes":17637.79},{"item":"36.7.23","concepto":"Tablero TS-DU2","un":"U","cantidad":2.0,"precio_total":176377.9,"pct_mes":0.1,"monto_mes":17637.79},{"item":"36.7.24","concepto":"Tablero TS-DU3","un":"U","cantidad":2.0,"precio_total":176377.9,"pct_mes":0.1,"monto_mes":17637.79},{"item":"36.7.25","concepto":"Tablero TS-DU4","un":"U","cantidad":3.0,"precio_total":264566.85,"pct_mes":0.1,"monto_mes":26456.68},{"item":"36.7.26","concepto":"Tablero TS-DU5","un":"U","cantidad":1.0,"precio_total":88188.95,"pct_mes":0.1,"monto_mes":8818.9},{"item":"36.7.27","concepto":"Tablero TS-DU6","un":"U","cantidad":2.0,"precio_total":176377.9,"pct_mes":0.1,"monto_mes":17637.79},{"item":"36.10.7","concepto":"Tablero T-ASC7","un":"U","cantidad":1.0,"precio_total":56029.42,"pct_mes":0.05,"monto_mes":2801.47},{"item":"36.10.8","concepto":"Tablero T-ASC8","un":"U","cantidad":1.0,"precio_total":56029.42,"pct_mes":0.05,"monto_mes":2801.47},{"item":"36.10.9","concepto":"Tablero T-ASC9","un":"U","cantidad":1.0,"precio_total":56029.42,"pct_mes":0.05,"monto_mes":2801.47},{"item":"36.10.10","concepto":"Tablero T-ASC10","un":"U","cantidad":1.0,"precio_total":56029.42,"pct_mes":0.3,"monto_mes":16808.83},{"item":"36.10.11","concepto":"Tablero T-ASC11","un":"U","cantidad":1.0,"precio_total":56029.42,"pct_mes":0.3,"monto_mes":16808.83},{"item":"36.10.12","concepto":"Tablero T-ASC12","un":"U","cantidad":1.0,"precio_total":56029.42,"pct_mes":0.3,"monto_mes":16808.83},{"item":"36.14.1","concepto":"Cable tipo subt.Cu s/a 4x4 mm2","un":"m.l.","cantidad":600.0,"precio_total":593538.0,"pct_mes":0.025,"monto_mes":14838.45},{"item":"36.14.2","concepto":"Cable tipo subt.Cu s/a 4x6 mm2","un":"m.l.","cantidad":650.0,"precio_total":771595.5,"pct_mes":0.025,"monto_mes":19289.89},{"item":"36.14.3","concepto":"Cable tipo subt.Cu s/a 4x10 mm2","un":"m.l.","cantidad":4000.0,"precio_total":7913800.0,"pct_mes":0.025,"monto_mes":197845.0},{"item":"36.14.4","concepto":"Cable tipo subt.Cu s/a 3x35/16 mm2","un":"m.l.","cantidad":1100.0,"precio_total":7664602.0,"pct_mes":0.025,"monto_mes":191615.05},{"item":"36.14.5","concepto":"Cable tipo subt.Cu s/a 3x50/25 mm2","un":"m.l.","cantidad":150.0,"precio_total":1368462.0,"pct_mes":0.025,"monto_mes":34211.55},{"item":"36.14.6","concepto":"Cable tipo subt.Cu s/a 3x70/35 mm2","un":"m.l.","cantidad":150.0,"precio_total":1732371.0,"pct_mes":0.025,"monto_mes":43309.28},{"item":"36.14.7","concepto":"Cable tipo subt.Cu s/a 3x95/50 mm2","un":"m.l.","cantidad":150.0,"precio_total":2308840.5,"pct_mes":0.025,"monto_mes":57721.01},{"item":"36.14.8","concepto":"Cable tipo subt.Cu s/a 3x120/50 mm2","un":"m.l.","cantidad":150.0,"precio_total":3627037.5,"pct_mes":0.025,"monto_mes":90675.94},{"item":"36.14.9","concepto":"Cable tipo subt.Cu s/a 1x120 mm2","un":"m.l.","cantidad":300.0,"precio_total":1606245.0,"pct_mes":0.025,"monto_mes":40156.13},{"item":"36.14.10","concepto":"Cable tipo subt.Cu s/a 1x150 mm2","un":"m.l.","cantidad":600.0,"precio_total":3338622.0,"pct_mes":0.025,"monto_mes":83465.55},{"item":"36.14.11","concepto":"Cable tipo subt.Cu s/a 2x4 mm2","un":"m.l.","cantidad":9000.0,"precio_total":3427740.0,"pct_mes":0.025,"monto_mes":85693.5},{"item":"36.14.12","concepto":"Cable tipo subt.Cu s/a 4x4 mm2","un":"m.l.","cantidad":5000.0,"precio_total":4946150.0,"pct_mes":0.025,"monto_mes":123653.75},{"item":"36.14.13","concepto":"Cable tipo subt.Cu s/a 2x2,5 mm2","un":"m.l.","cantidad":5000.0,"precio_total":1780600.0,"pct_mes":0.025,"monto_mes":44515.0},{"item":"36.14.14","concepto":"Cable de cobre desnudo de 120 mm2","un":"m.l.","cantidad":110.0,"precio_total":646083.9,"pct_mes":0.025,"monto_mes":16152.1},{"item":"36.14.15","concepto":"Cable de cobre desnudo de 95 mm2","un":"m.l.","cantidad":410.0,"precio_total":1743996.5,"pct_mes":0.025,"monto_mes":43599.91},{"item":"36.14.16","concepto":"Cable bicolor v/a de 70 mm2","un":"m.l.","cantidad":100.0,"precio_total":336335.0,"pct_mes":0.025,"monto_mes":8408.38},{"item":"36.14.17","concepto":"Cable bicolor v/a de 50 mm2","un":"m.l.","cantidad":100.0,"precio_total":239886.0,"pct_mes":0.025,"monto_mes":5997.15},{"item":"36.14.18","concepto":"Cable bicolor v/a de 35 mm2","un":"m.l.","cantidad":100.0,"precio_total":167303.0,"pct_mes":0.025,"monto_mes":4182.57},{"item":"36.14.19","concepto":"Cable bicolor v/a de 25 mm2","un":"m.l.","cantidad":200.0,"precio_total":294294.0,"pct_mes":0.025,"monto_mes":7357.35},{"item":"36.14.20","concepto":"Cable bicolor v/a de 16 mm2","un":"m.l.","cantidad":400.0,"precio_total":518356.0,"pct_mes":0.025,"monto_mes":12958.9},{"item":"36.14.21","concepto":"Cable bicolor v/a de 10 mm2","un":"m.l.","cantidad":100.0,"precio_total":49214.0,"pct_mes":0.025,"monto_mes":1230.35},{"item":"36.14.22","concepto":"Cable bicolor v/a de 6 mm2","un":"m.l.","cantidad":1000.0,"precio_total":340050.0,"pct_mes":0.025,"monto_mes":8501.25},{"item":"36.14.23","concepto":"Cable bicolor v/a de 4 mm2","un":"m.l.","cantidad":1000.0,"precio_total":265860.0,"pct_mes":0.025,"monto_mes":6646.5},{"item":"36.16.10","concepto":"Cable VN 1,5mm2","un":"m.l.","cantidad":18000.0,"precio_total":1647180.0,"pct_mes":0.03,"monto_mes":49415.4},{"item":"36.16.11","concepto":"Cable VN 2,5mm2","un":"m.l.","cantidad":12000.0,"precio_total":1276200.0,"pct_mes":0.03,"monto_mes":38286.0},{"item":"36.16.12","concepto":"Cable tipo Sx Cu s/a de 2x2,5mm2","un":"m.l.","cantidad":3000.0,"precio_total":1350270.0,"pct_mes":0.03,"monto_mes":40508.1},{"item":"36.16.13","concepto":"Cable bicolor v/a de 2,5mm2","un":"m.l.","cantidad":10000.0,"precio_total":4500900.0,"pct_mes":0.03,"monto_mes":135027.0},{"item":"36.16.14","concepto":"Llave de embutir de 1 punto","un":"U","cantidad":337.0,"precio_total":204188.3,"pct_mes":0.03,"monto_mes":6125.65},{"item":"36.16.15","concepto":"Llave de embutir de 2 puntos","un":"U","cantidad":239.0,"precio_total":158108.06,"pct_mes":0.03,"monto_mes":4743.24},{"item":"36.16.16","concepto":"Llave de embutir de 3 puntos","un":"U","cantidad":41.0,"precio_total":28390.86,"pct_mes":0.03,"monto_mes":851.73},{"item":"36.16.17","concepto":"Llave de embutir de 1 combinacion","un":"U","cantidad":323.0,"precio_total":237644.02,"pct_mes":0.03,"monto_mes":7129.32},{"item":"36.16.18","concepto":"Tomacorriente simple 2x10A t p/embutir","un":"U","cantidad":1200.0,"precio_total":882888.0,"pct_mes":0.03,"monto_mes":26486.64},{"item":"36.16.19","concepto":"Tomacorriente doble 2x10A t p/embutir","un":"U","cantidad":741.0,"precio_total":577253.82,"pct_mes":0.03,"monto_mes":17317.61},{"item":"36.16.22","concepto":"Tomacorriente simple 2x20A t p/embutir","un":"U","cantidad":213.0,"precio_total":171196.62,"pct_mes":0.03,"monto_mes":5135.9},{"item":"36.16.23","concepto":"Tomacorriente doble 2x20A t p/embutir","un":"U","cantidad":280.0,"precio_total":308145.6,"pct_mes":0.03,"monto_mes":9244.37},{"item":"36.18.7","concepto":"Caño de H° G° de 1/2 s/c","un":"m.l.","cantidad":30.0,"precio_total":31902.3,"pct_mes":0.1,"monto_mes":3190.23},{"item":"39.1","concepto":"Provision e instalacion de ascensores","un":"UG","cantidad":1.0,"precio_total":82844345.68,"pct_mes":0.02,"monto_mes":1656886.91},{"item":"40.1","concepto":"Mantenimiento de vereda municipal","un":"UG","cantidad":1.0,"precio_total":1176247.75,"pct_mes":0.005,"monto_mes":5881.24},{"item":"40.2","concepto":"Volquetes (inlcuye carga)","un":"UG","cantidad":1.0,"precio_total":8678207.16,"pct_mes":0.004,"monto_mes":34712.83},{"item":"40.4","concepto":"Ayuda de gremios y coordinacion de gremios","un":"UG","cantidad":1.0,"precio_total":8201554.67,"pct_mes":0.004,"monto_mes":32806.22}],"total_mes":27905442.48},"Loop Buenavista":{"shortName":"Loop","items":[{"item":"1.01","concepto":"Instalación, equipamiento y mantenimiento de obradores y cerco de obra","un":"GL","cantidad":1.0,"precio_total":86146959.63,"pct_mes":0.05,"monto_mes":4307347.98},{"item":"1.02","concepto":"Instalación, equipamiento y mantenimiento de oficinas para Dirección de Obra","un":"GL","cantidad":1.0,"precio_total":22122576.26,"pct_mes":0.05,"monto_mes":1106128.81},{"item":"1.03","concepto":"Instalación de fuerza motriz e iluminación para infraestructuras de obra","un":"GL","cantidad":1.0,"precio_total":64351741.14,"pct_mes":0.05,"monto_mes":3217587.06},{"item":"1.04","concepto":"Conexíon e instalación de agua para infraestructura de obra","un":"GL","cantidad":1.0,"precio_total":6619562.02,"pct_mes":0.05,"monto_mes":330978.1},{"item":"1.08","concepto":"Cumplimiento de disposiciones de Higiene y Seguridad","un":"GL","cantidad":1.0,"precio_total":147091963.6,"pct_mes":0.05,"monto_mes":7354598.18},{"item":"1.09","concepto":"Movilización  y desmovilización de equipos","un":"GL","cantidad":1.0,"precio_total":11915211.63,"pct_mes":0.05,"monto_mes":595760.58},{"item":"1.11","concepto":"Replanteos y nivelación - Servicio de Agrimensura","un":"GL","cantidad":1.0,"precio_total":6884344.5,"pct_mes":0.05,"monto_mes":344217.23},{"item":"1.12","concepto":"Seguridad 24hs - Control de accesos","un":"MES","cantidad":20.0,"precio_total":105912992.2,"pct_mes":0.05,"monto_mes":5295649.61},{"item":"1.13","concepto":"Gestión, contratación y mantenimiento mensual de seguros, garantias, permisos, etc. Incluye pago de primas, tasas y aranceles, arogaciones, etc.; según corresponda.","un":"GL","cantidad":1.0,"precio_total":49911497.59,"pct_mes":0.05,"monto_mes":2495574.88},{"item":"1.14","concepto":"Controles de calidad del hormigón - Informes de resultados y carpeta técnica","un":"GL","cantidad":1.0,"precio_total":55167429.83,"pct_mes":0.05,"monto_mes":2758371.49},{"item":"2.01.2","concepto":"Mantenimiento del sistema","un":"MES","cantidad":12.0,"precio_total":18439065.72,"pct_mes":0.08333333,"monto_mes":1536588.81},{"item":"2.01.1","concepto":"Muro colado Esp: 40cm H-40 Cuantía: 140kg/m3.","un":"ML","cantidad":335.39,"precio_total":1293476628.19,"pct_mes":0.3305,"monto_mes":427494025.62},{"item":"2.01.2","concepto":"Tareas secundarias y ayuda de gremios. Incluye muro guía y cabezales de tesado en HªAº","un":"GL","cantidad":1.0,"precio_total":90501318.3,"pct_mes":0.05,"monto_mes":4525065.92},{"item":"2.03.2","concepto":"Excavación general hasta nivel de fundaciones, taludes y retiro de tierra","un":"M3","cantidad":33487.71,"precio_total":831018955.78,"pct_mes":0.02,"monto_mes":16620379.12},{"item":"7.01","concepto":"Ayuda de gremios - Instalación eléctrica","un":"GL","cantidad":1.0,"precio_total":7580315.86,"pct_mes":0.05,"monto_mes":379015.79},{"item":"7.03","concepto":"Limpieza diaria de obra","un":"GL","cantidad":20.0,"precio_total":46144515.0,"pct_mes":0.05,"monto_mes":2307225.75}],"total_mes":480668514.93},"Libertador 1381 Et.II":{"shortName":"Libertador","items":[{"item":"1.1","concepto":"Disposiciones Higiene y Seguridad","un":"UG","cantidad":1.0,"precio_total":83398249.51,"pct_mes":0.0347,"monto_mes":2893919.26},{"item":"1.2","concepto":"Obradores y vestuarios empresa constructora","un":"UG","cantidad":1.0,"precio_total":50824797.53,"pct_mes":0.0347,"monto_mes":1763620.47},{"item":"1.3","concepto":"Obrador GC y DDO","un":"UG","cantidad":1.0,"precio_total":16967621.51,"pct_mes":0.0347,"monto_mes":588776.47},{"item":"1.4","concepto":"Mantenimiento de cerco y cartel de obra reglamentario","un":"UG","cantidad":1.0,"precio_total":24539251.9,"pct_mes":0.0347,"monto_mes":851512.04},{"item":"1.5","concepto":"Defensas perimetrales y bandejas","un":"UG","cantidad":1.0,"precio_total":187063674.25,"pct_mes":0.0347,"monto_mes":6491109.5},{"item":"1.6","concepto":"Iluminacion de obra y provision de fuerza motriz","un":"UG","cantidad":1.0,"precio_total":14225034.8,"pct_mes":0.0347,"monto_mes":493608.71},{"item":"1.7","concepto":"Sereno","un":"Mes","cantidad":18.0,"precio_total":51210125.27,"pct_mes":0.0347,"monto_mes":1776991.35},{"item":"1.8","concepto":"Medios de Elevación Montacargas / Grúa transporte Vertical y Horizontal","un":"UG","cantidad":1.0,"precio_total":812728621.68,"pct_mes":0.023,"monto_mes":18692758.3},{"item":"1.9","concepto":"Tramites y gestiones ante Municipalidad - compañia de servicios","un":"UG","cantidad":1.0,"precio_total":9957524.36,"pct_mes":0.023,"monto_mes":229023.06},{"item":"1.1","concepto":"Ingenieria, coordinacion y documentacion de Obra - (Oficina tecnica)","un":"UG","cantidad":1.0,"precio_total":25605062.64,"pct_mes":0.0347,"monto_mes":888495.67},{"item":"1.11","concepto":"Jefatura de obra","un":"Mes","cantidad":18.0,"precio_total":153630375.81,"pct_mes":0.0347,"monto_mes":5330974.04},{"item":"1.12","concepto":"Ingenieria ejecutiva","un":"Mes","cantidad":18.0,"precio_total":25605062.64,"pct_mes":0.0347,"monto_mes":888495.67},{"item":"1.13","concepto":"Capataz","un":"Mes","cantidad":18.0,"precio_total":46089112.74,"pct_mes":0.0347,"monto_mes":1599292.21},{"item":"1.14","concepto":"Pañolero","un":"Mes","cantidad":18.0,"precio_total":30482186.94,"pct_mes":0.0347,"monto_mes":1057731.89},{"item":"1.15","concepto":"Control de acceso a obra / apuntador ingreso personal","un":"Mes","cantidad":18.0,"precio_total":51210125.27,"pct_mes":0.0347,"monto_mes":1776991.35},{"item":"1.16","concepto":"Limpieza diaria de obra","un":"Mes","cantidad":18.0,"precio_total":51627487.79,"pct_mes":0.0347,"monto_mes":1791473.83},{"item":"1.17","concepto":"Replanteo y nivelación","un":"UG","cantidad":1.0,"precio_total":13464279.94,"pct_mes":0.0347,"monto_mes":467210.51},{"item":"1.18","concepto":"Mantenimiento del sistema de depresion de napas","un":"Mes","cantidad":6.0,"precio_total":10421260.49,"pct_mes":0.0347,"monto_mes":361617.74},{"item":"1.19","concepto":"Instalación y provision Servicio Telefonia, Internet y CCTV","un":"UG","cantidad":18.0,"precio_total":17923543.84,"pct_mes":0.0347,"monto_mes":621946.97},{"item":"1.2","concepto":"Cartelería de obra reglamentario, caballetes en area estacionamiento para provision materiales a obra","un":"UG","cantidad":1.0,"precio_total":32006328.29,"pct_mes":0.0347,"monto_mes":1110619.59},{"item":"4.1.5","concepto":"Losa subpresion","un":"m3","cantidad":850.0,"precio_total":561972446.58,"pct_mes":0.13,"monto_mes":73056418.06},{"item":"4.2.1","concepto":"Columnas HA","un":"m3","cantidad":72.9,"precio_total":54365662.72,"pct_mes":0.1,"monto_mes":5436566.27},{"item":"4.2.2","concepto":"Losa HA","un":"m3","cantidad":755.8,"precio_total":563642906.51,"pct_mes":0.2,"monto_mes":112728581.3},{"item":"4.2.3","concepto":"Tabiques HA","un":"m3","cantidad":55.0,"precio_total":41016617.97,"pct_mes":0.425,"monto_mes":17432062.64},{"item":"4.2.4","concepto":"Viga HA","un":"m3","cantidad":16.3,"precio_total":12155834.05,"pct_mes":0.15,"monto_mes":1823375.11},{"item":"4.3.1","concepto":"Columnas HA","un":"m3","cantidad":72.8,"precio_total":54291087.05,"pct_mes":0.3,"monto_mes":16287326.12},{"item":"4.3.2","concepto":"Losa HA","un":"m3","cantidad":745.9,"precio_total":556259915.28,"pct_mes":0.25,"monto_mes":139064978.82},{"item":"4.3.3","concepto":"Tabiques HA","un":"m3","cantidad":58.6,"precio_total":43701342.05,"pct_mes":0.425,"monto_mes":18573070.37},{"item":"4.3.4","concepto":"Viga HA","un":"m3","cantidad":14.7,"precio_total":10962623.35,"pct_mes":0.15,"monto_mes":1644393.5},{"item":"4.44.1","concepto":"Estructura HA","un":"m3","cantidad":115.0,"precio_total":85762019.38,"pct_mes":0.0433,"monto_mes":3713495.44},{"item":"4.45.1","concepto":"Estructura HA","un":"m3","cantidad":110.0,"precio_total":82033235.93,"pct_mes":0.32,"monto_mes":26250635.5},{"item":"5.1","concepto":"Mantenimiento de vereda municipal","un":"Mes","cantidad":18.0,"precio_total":52951269.53,"pct_mes":0.0338,"monto_mes":1789752.91},{"item":"5.2","concepto":"Volquetes (inlcuye carga)","un":"Mes","cantidad":18.0,"precio_total":22112532.09,"pct_mes":0.0338,"monto_mes":747403.58},{"item":"5.3","concepto":"Ayuda de gremios y coordinacion de gremios","un":"Mes","cantidad":18.0,"precio_total":23095766.5,"pct_mes":0.0338,"monto_mes":780636.91}],"total_mes":469004865.16},"QHS Quilmes":{"shortName":"QHS","items":[{"item":"1.1","concepto":"Oficina Tecnica para DDO","un":"UG","cantidad":1.0,"precio_total":3033912.94,"pct_mes":0.06,"monto_mes":182034.78},{"item":"1.2","concepto":"Replanteo de Ejes/ Nivel","un":"UG","cantidad":1.0,"precio_total":2052699.22,"pct_mes":0.05,"monto_mes":102634.96},{"item":"1.3","concepto":"Seguridad e Higiene","un":"UG","cantidad":1.0,"precio_total":4558514.16,"pct_mes":0.08,"monto_mes":364681.13},{"item":"1.4","concepto":"Tablero Electrico Ppal de Luz de Obra y Tableros Secundarios","un":"UG","cantidad":1.0,"precio_total":2787042.19,"pct_mes":0.1,"monto_mes":278704.22},{"item":"1.5","concepto":"Iluminación de Obra","un":"UG","cantidad":1.0,"precio_total":2686966.65,"pct_mes":0.05,"monto_mes":134348.33},{"item":"1.6","concepto":"Cartel de Obra / Cerco de Obra","un":"UG","cantidad":1.0,"precio_total":2170675.37,"pct_mes":0.05,"monto_mes":108533.77},{"item":"1.7","concepto":"Sereno de Obra","un":"UG","cantidad":1.0,"precio_total":10174647.05,"pct_mes":0.125,"monto_mes":1271830.88},{"item":"1.8","concepto":"Baños Químicos","un":"UG","cantidad":1.0,"precio_total":4643078.37,"pct_mes":0.08,"monto_mes":371446.27},{"item":"1.9","concepto":"Seguros Generales","un":"UG","cantidad":1.0,"precio_total":4987010.16,"pct_mes":0.08,"monto_mes":398960.81},{"item":"1.10","concepto":"Defensas Perimetrales y Bandejas","un":"UG","cantidad":1.0,"precio_total":8050265.86,"pct_mes":0.15,"monto_mes":1207539.88},{"item":"3.1.1","concepto":"Excavación Manual de Bases -3m y retiro","un":"m3","cantidad":277.78,"precio_total":14068143.1,"pct_mes":0.1,"monto_mes":1406814.31},{"item":"3.2.1","concepto":"Retiro de Suelo Malo","un":"m3","cantidad":12.73,"precio_total":282060.39,"pct_mes":0.3,"monto_mes":84618.12},{"item":"4.1","concepto":"Bases","un":"m3","cantidad":39.5,"precio_total":22070111.5,"pct_mes":0.1,"monto_mes":2207011.15},{"item":"4.2","concepto":"Vigas de Fundación","un":"m3","cantidad":7.04,"precio_total":4161906.64,"pct_mes":0.1,"monto_mes":416190.66},{"item":"4.3","concepto":"Troncos de Columnas y Tabique HA","un":"m3","cantidad":30.93,"precio_total":27911282.42,"pct_mes":0.1,"monto_mes":2791128.24},{"item":"5.1.1","concepto":"Losa Hormigón Armado Visto","un":"m3","cantidad":48.24,"precio_total":41237027.18,"pct_mes":0.15,"monto_mes":6185554.08},{"item":"5.1.2","concepto":"Losa Hormigón Armado Rusticas","un":"m3","cantidad":8.61,"precio_total":7829894.05,"pct_mes":0.1,"monto_mes":782989.4},{"item":"5.1.3","concepto":"Viga Hormigón Armado","un":"m3","cantidad":14.26,"precio_total":10515527.78,"pct_mes":0.15,"monto_mes":1577329.17},{"item":"5.1.4","concepto":"Viga Hormigón Armado Vistas","un":"m3","cantidad":2.73,"precio_total":2066922.37,"pct_mes":0.15,"monto_mes":310038.35},{"item":"5.1.5","concepto":"Columnas y Tabiques de Hormigon Armado","un":"m3","cantidad":33.3,"precio_total":28426106.77,"pct_mes":0.1,"monto_mes":2842610.68},{"item":"5.1.6","concepto":"Escalera de Hormigon Armado","un":"m3","cantidad":3.0,"precio_total":2612729.19,"pct_mes":0.85,"monto_mes":2220819.81},{"item":"5.2.1","concepto":"Losa Hormigón Armado Visto","un":"m3","cantidad":58.39,"precio_total":51669576.67,"pct_mes":0.65,"monto_mes":33585224.84},{"item":"5.2.2","concepto":"Viga Hormigón Armado","un":"m3","cantidad":14.28,"precio_total":10530276.06,"pct_mes":0.75,"monto_mes":7897707.05},{"item":"5.2.3","concepto":"Viga Hormigón Armado Vistas","un":"m3","cantidad":3.68,"precio_total":2786181.07,"pct_mes":0.75,"monto_mes":2089635.8},{"item":"5.2.4","concepto":"Columnas y Tabiques de Hormigon Armado","un":"m3","cantidad":26.69,"precio_total":22783567.26,"pct_mes":0.65,"monto_mes":14809318.72},{"item":"5.2.5","concepto":"Escalera de Hormigon Armado","un":"m3","cantidad":5.32,"precio_total":4633239.76,"pct_mes":0.1,"monto_mes":463323.98},{"item":"7.2","concepto":"M18 - Cajón Hidrófugo","un":"ml","cantidad":82.92,"precio_total":1786935.95,"pct_mes":0.2,"monto_mes":357387.19},{"item":"7.3","concepto":"M10 - Ladrillo Hueco de 18","un":"m2","cantidad":223.5,"precio_total":12139208.05,"pct_mes":0.3,"monto_mes":3641762.42},{"item":"7.4","concepto":"M3/ M4 - Ladrillo Hueco de 12","un":"m2","cantidad":213.22,"precio_total":10311534.55,"pct_mes":0.3,"monto_mes":3093460.37},{"item":"7.5","concepto":"M19 - Ladrillo Hueco portante de 18","un":"m2","cantidad":28.55,"precio_total":1915566.82,"pct_mes":0.3,"monto_mes":574670.05},{"item":"9.3","concepto":"Contrapisos sobre Terreno Natural 12cm","un":"m2","cantidad":468.61,"precio_total":30534533.88,"pct_mes":0.2,"monto_mes":6106906.78},{"item":"16.1.1","concepto":"Instalacion cloacal","un":"UG","cantidad":1.0,"precio_total":12037610.6,"pct_mes":0.15,"monto_mes":1805641.59},{"item":"16.1.2","concepto":"Desagues pluviales","un":"UG","cantidad":1.0,"precio_total":6018805.3,"pct_mes":0.15,"monto_mes":902820.79},{"item":"16.1.3","concepto":"Provision de agua fria y caliente","un":"UG","cantidad":1.0,"precio_total":13542311.92,"pct_mes":0.15,"monto_mes":2031346.79},{"item":"16.2.1","concepto":"Armado y cableado de circuitos electricos y colocacion de bandejas según planos","un":"UG","cantidad":1.0,"precio_total":39196850.42,"pct_mes":0.15,"monto_mes":5879527.56},{"item":"21.1","concepto":"Ascensor Electromecánico sin Sala de Maquinas GEN 2 OTIS","un":"U","cantidad":1.0,"precio_total":61593220.69,"pct_mes":0.1,"monto_mes":6159322.07},{"item":"22.1.6","concepto":"Picado revoques medianera","un":"UG","cantidad":1.0,"precio_total":1239300.67,"pct_mes":0.35,"monto_mes":433755.23},{"item":"22.3.6","concepto":"Reparacion fisuras","un":"UG","cantidad":1.0,"precio_total":2604852.95,"pct_mes":0.3,"monto_mes":781455.89},{"item":"23.1","concepto":"Ayuda de Gremios propia y a terceros","un":"UG","cantidad":1.0,"precio_total":5285529.12,"pct_mes":0.1,"monto_mes":528552.91},{"item":"24.1","concepto":"Limpieza Diaria","un":"UG","cantidad":1.0,"precio_total":12661227.6,"pct_mes":0.08,"monto_mes":1012898.21}],"total_mes":117400537.24},"Virrey Loreto 2146":{"shortName":"Loreto","items":[{"item":"1.1.2","concepto":"Aporte de medios de izaje (Torre Grúa-Montapersonas-Guinches etc)","un":"Mes","cantidad":18.0,"precio_total":284229331.33,"pct_mes":0.05555556,"monto_mes":15790518.41},{"item":"1.1.3","concepto":"Instalacion de obradores, comedor, vestuarios y oficina técnica del personal propio y subcontratistas.","un":"Mes","cantidad":24.0,"precio_total":61399121.9,"pct_mes":0.04166667,"monto_mes":2558296.75},{"item":"1.1.4","concepto":"Instalación de oficina técnica y baños para DDO (incluye equip informático)","un":"Mes","cantidad":24.0,"precio_total":49486267.84,"pct_mes":0.04166667,"monto_mes":2061927.83},{"item":"1.1.5","concepto":"Mantenimiento del cerco de obra. Incluye todos los movimientos que sean necesarios.","un":"Mes","cantidad":24.0,"precio_total":15268295.72,"pct_mes":0.04166667,"monto_mes":636178.99},{"item":"1.1.7","concepto":"Control de accesos/seguridad","un":"Mes","cantidad":24.0,"precio_total":74681573.04,"pct_mes":0.04166667,"monto_mes":3111732.21},{"item":"1.1.8","concepto":"Andamios multidireccionales y plataformas para trabajos en altura para trabajos propios","un":"Mes","cantidad":24.0,"precio_total":13403567.57,"pct_mes":0.04166667,"monto_mes":558481.98},{"item":"1.1.11","concepto":"Jefatura de obra y equipo administrativo","un":"Mes","cantidad":24.0,"precio_total":148928528.55,"pct_mes":0.04166667,"monto_mes":6205355.36},{"item":"1.2.1","concepto":"Requisitos de seguridad e higiene de acuerdo Pliego y Anexos","un":"Mes","cantidad":24.0,"precio_total":66195805.99,"pct_mes":0.04166667,"monto_mes":2758158.58},{"item":"1.2.2","concepto":"Técnico de S","un":"Mes","cantidad":24.0,"precio_total":53614270.28,"pct_mes":0.04166667,"monto_mes":2233927.93},{"item":"1.2.3","concepto":"Seguros generales según Piego (PBCP)","un":"Mes","cantidad":24.0,"precio_total":39108631.6,"pct_mes":0.04166667,"monto_mes":1629526.32},{"item":"1.2.4","concepto":"Plan de seguridad y ART","un":"Mes","cantidad":24.0,"precio_total":3157284.81,"pct_mes":0.04166667,"monto_mes":131553.53},{"item":"1.3.1","concepto":"Confección de planos ejecutivos de obra de estructura y puesta a tierra (con copia en A3 para DDO)","un":"UG","cantidad":1.0,"precio_total":27592968.93,"pct_mes":0.15,"monto_mes":4138945.34},{"item":"1.3.2","concepto":"Confección de planos conforme a obra de estructura y puesta a tierra (con copia en A3 para DDO)","un":"UG","cantidad":1.0,"precio_total":27415259.96,"pct_mes":0.1,"monto_mes":2741526.0},{"item":"1.3.3","concepto":"Coordinación de instalaciones e interferencias a contratistas directos del comitente","un":"UG","cantidad":1.0,"precio_total":26777790.11,"pct_mes":0.08333333,"monto_mes":2231482.51},{"item":"1.3.4","concepto":"Replanteos generales y relevamiento en planta (vertical y horizontal) con topógrafo o agrimensor en cada planta","un":"UG","cantidad":1.0,"precio_total":17081544.74,"pct_mes":0.04166667,"monto_mes":711731.03},{"item":"1.4","concepto":"Ayuda de Gremios","un":"","cantidad":0,"precio_total":28361481.34,"pct_mes":0.05,"monto_mes":1418074.07},{"item":"1.4.1","concepto":"Ayuda de Gremios propia y a terceros","un":"Mes","cantidad":20.0,"precio_total":28361481.34,"pct_mes":0.05,"monto_mes":1418074.07},{"item":"1.5.1","concepto":"Instalaciones provisorias de agua para toda la obra","un":"Mes","cantidad":24.0,"precio_total":8935711.71,"pct_mes":0.04166667,"monto_mes":372321.32},{"item":"1.5.2","concepto":"Iluminación de obra general","un":"Mes","cantidad":24.0,"precio_total":14892852.86,"pct_mes":0.04166667,"monto_mes":620535.54},{"item":"1.6.1","concepto":"Limpieza diaria de obra","un":"Mes","cantidad":24.0,"precio_total":32875403.77,"pct_mes":0.04166667,"monto_mes":1369808.49},{"item":"2.4","concepto":"Impermeabilización sobre terreno natural excavado y taludes","un":"m2","cantidad":2188.0,"precio_total":47218135.84,"pct_mes":0.06745818,"monto_mes":3185249.65},{"item":"2.5","concepto":"Perfilado de tierra para fundaciones y tabiques submurales","un":"m3","cantidad":642.0,"precio_total":38600985.33,"pct_mes":0.22560903,"monto_mes":8708731.02},{"item":"2.6","concepto":"Excavación de fundaciones","un":"m3","cantidad":167.0,"precio_total":3730659.64,"pct_mes":0.3,"monto_mes":1119197.89},{"item":"2.10","concepto":"Bombeo para depresion de napa y mant. de obra sin agua (inst   meses mant.)","un":"Mes","cantidad":14.0,"precio_total":19952451.27,"pct_mes":0.07142857,"monto_mes":1425175.09},{"item":"3.1","concepto":"Hormigón de limpieza para fundaciones","un":"m3","cantidad":46.0,"precio_total":12807849.68,"pct_mes":0.2,"monto_mes":2561569.94},{"item":"3.2","concepto":"Platea de fundación y bases bajo columnas","un":"m3","cantidad":1315.0,"precio_total":612253163.08,"pct_mes":0.2,"monto_mes":122450632.62},{"item":"3.3","concepto":"Canaletas para instalaciones en platea de fundación","un":"m.l.","cantidad":50.0,"precio_total":2851987.53,"pct_mes":0.2,"monto_mes":570397.51},{"item":"3.6","concepto":"Vigas de fundacion/ tensores","un":"m3","cantidad":305.0,"precio_total":144793388.46,"pct_mes":0.3,"monto_mes":43438016.54},{"item":"3.7","concepto":"Tabiques submurales perimetrales","un":"m3","cantidad":642.0,"precio_total":400235007.85,"pct_mes":0.0502648,"monto_mes":20117731.63},{"item":"3.8","concepto":"Capiteles y zapatas provisorias para tabiques de submuración","un":"m3","cantidad":223.5,"precio_total":109500213.58,"pct_mes":0.13387205,"monto_mes":14659018.57},{"item":"3.13","concepto":"Anclaje A1.5","un":"U","cantidad":68.0,"precio_total":74179624.87,"pct_mes":0.1,"monto_mes":7417962.49},{"item":"3.15","concepto":"Anclaje A2.4","un":"U","cantidad":12.0,"precio_total":10171522.88,"pct_mes":1.0,"monto_mes":10171522.88},{"item":"3.16","concepto":"Anclaje A2.5","un":"U","cantidad":12.0,"precio_total":10826808.4,"pct_mes":0.1,"monto_mes":1082680.84},{"item":"3.17","concepto":"Colocación de Junta Hidroexpansiva","un":"m.l.","cantidad":1574.04,"precio_total":46171491.47,"pct_mes":0.25,"monto_mes":11542872.87},{"item":"4.1","concepto":"Cable 1 x 50 Cu desnudo","un":"UG","cantidad":1.0,"precio_total":11653496.02,"pct_mes":0.4,"monto_mes":4661398.41},{"item":"4.2","concepto":"Soladaduras cupropaluminotermicas","un":"U","cantidad":33.0,"precio_total":2076026.46,"pct_mes":0.3030303,"monto_mes":629098.93},{"item":"4.3","concepto":"Planchuela H°G° 30x3.5mm","un":"m.l.","cantidad":380.0,"precio_total":21020594.85,"pct_mes":0.00526316,"monto_mes":110634.71},{"item":"6.9","concepto":"Probetas, muestras y ensayos según pliegos","un":"UG","cantidad":1.0,"precio_total":38791381.56,"pct_mes":0.04347826,"monto_mes":1686581.81}],"total_mes":308236629.66}};
+
+const INITIAL_USERS = [
+  { id:'admin', name:'Beder', pin:'1234', role:'admin', obras:[] }
+];
+const ROLE_LABELS = { admin:'Admin', coordinador:'Coordinador', jefe:'Jefe de Obra' };
+
+// ==================== CLOUD CONFIG ====================
+const BIN_ID  = '6a3a9161f5f4af5e29235c7d';
+const API_KEY = '$2a$10$sFX98q/h0cYmyqcx4FTQ..X8GBlaJTibyZywpnGdh7fX55Wihw1Py';
+const BIN_URL = `https://api.jsonbin.io/v3/b/${BIN_ID}`;
+const HEADERS = { 'Content-Type':'application/json', 'X-Master-Key': API_KEY };
+let saveTimer = null;
+
+// ==================== STATE ====================
+let S = { obras:{}, avances:{}, users:[], session:null, currentObra:null, currentSem:1, mes:'Junio 2026', pendingNewObraItems:null };
+
+function showSyncStatus(msg, color='var(--text3)') {
+  let el = document.getElementById('sync-status');
+  if (!el) return;
+  el.textContent = msg;
+  el.style.color = color;
+}
+
+async function loadState() {
+  showSyncStatus('⟳ Conectando...', 'var(--text2)');
+  try {
+    const r = await fetch(BIN_URL + '/latest', { headers: HEADERS });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const data = await r.json();
+    const cloud = data.record;
+    // Merge cloud data into S
+    if (cloud.obras && Object.keys(cloud.obras).length > 0) S.obras = cloud.obras;
+    if (cloud.avances) S.avances = cloud.avances;
+    if (cloud.users && cloud.users.length > 0) S.users = cloud.users;
+    if (cloud.mes) S.mes = cloud.mes;
+    showSyncStatus('✓ Sincronizado', 'var(--green)');
+  } catch(e) {
+    showSyncStatus('⚠ Sin conexión — modo local', 'var(--yellow)');
+    // Fallback to localStorage
+    const saved = localStorage.getItem('certtrack_v3');
+    if (saved) { try { const p = JSON.parse(saved); Object.assign(S, p); } catch(e2){} }
+  }
+  // Recalculate total_mes from actual items (avoids mismatch when items were trimmed)
+  for (const [n,o] of Object.entries(S.obras)) {
+    if (o.items && o.items.length > 0) {
+      o.total_mes = Math.round(o.items.reduce((s,i) => s + i.monto_mes, 0) * 100) / 100;
+    }
+  }
+  // Ensure initial data exists
+  for (const [n,d] of Object.entries(INITIAL_DATA)) {
+    if (!S.obras[n]) S.obras[n] = JSON.parse(JSON.stringify(d));
+    if (!S.avances[n]) S.avances[n] = {1:{},2:{},3:{},4:{}};
+  }
+  if (!S.users || S.users.length === 0) S.users = JSON.parse(JSON.stringify(INITIAL_USERS));
+  // Migrate old obra (string) → obras (array)
+  S.users.forEach(u => {
+    if (!u.obras) u.obras = u.obra ? [u.obra] : [];
+    delete u.obra;
+  });
+}
+
+function save() {
+  // Always save to localStorage as backup
+  localStorage.setItem('certtrack_v3', JSON.stringify({ obras:S.obras, avances:S.avances, users:S.users, mes:S.mes }));
+  // Debounce cloud save — wait 1.5s after last change to avoid flooding
+  showSyncStatus('⟳ Guardando...', 'var(--text2)');
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    try {
+      const r = await fetch(BIN_URL, {
+        method: 'PUT',
+        headers: HEADERS,
+        body: JSON.stringify({ obras:S.obras, avances:S.avances, users:S.users, mes:S.mes })
+      });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      showSyncStatus('✓ Guardado', 'var(--green)');
+      setTimeout(() => showSyncStatus(''), 3000);
+    } catch(e) {
+      showSyncStatus('⚠ Error al guardar en la nube', 'var(--red)');
+    }
+  }, 1500);
+}
+
+// ==================== AUTH ====================
+function doLogin() {
+  const name = document.getElementById('login-name').value.trim();
+  const pin  = document.getElementById('login-pin').value.trim();
+  const err  = document.getElementById('login-err');
+  if (!name || !pin) { err.textContent = 'Completá nombre y PIN'; return; }
+  const user = S.users.find(u => u.name.toLowerCase() === name.toLowerCase() && u.pin === pin);
+  if (!user) { err.textContent = 'Usuario o PIN incorrecto'; return; }
+  S.session = user;
+  err.textContent = '';
+  document.getElementById('login-screen').classList.remove('visible');
+  document.getElementById('app-header').style.display = 'flex';
+  document.getElementById('tabs').style.display = 'flex';
+  document.getElementById('app-main').style.display = 'block';
+  applyPermissions();
+  renderAll();
+}
+function doLogout() {
+  S.session = null;
+  document.getElementById('app-header').style.display = 'none';
+  document.getElementById('tabs').style.display = 'none';
+  document.getElementById('app-main').style.display = 'none';
+  document.getElementById('login-screen').classList.add('visible');
+  document.getElementById('login-name').value = '';
+  document.getElementById('login-pin').value = '';
+  // Reset to obras tab
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelector('.tab[data-tab="obras"]').classList.add('active');
+  document.getElementById('page-obras').classList.add('active');
+}
+function userObras(u) {
+  // Returns array of obra names this user can see
+  if (u.role === 'admin') return Object.keys(S.obras);
+  return (u.obras || []).filter(n => S.obras[n]);
+}
+function applyPermissions() {
+  const u = S.session;
+  const isAdmin = u.role === 'admin';
+  const isCoord = u.role === 'coordinador';
+  document.querySelectorAll('.admin-only').forEach(el => el.classList.toggle('hidden', !isAdmin));
+  // Coordinador also sees resumen
+  document.querySelectorAll('.resumen-tab').forEach(el => { if(isCoord) el.classList.remove('hidden'); });
+  document.getElementById('btn-nueva-obra').style.display = isAdmin ? '' : 'none';
+  // User chip
+  const chip = document.getElementById('user-chip');
+  const roleClass = u.role === 'admin' ? '' : (u.role === 'coordinador' ? 'coordinador' : 'jefe');
+  chip.innerHTML = `<span class="role-tag ${roleClass}">${ROLE_LABELS[u.role]||u.role}</span> ${u.name} <button class="logout-btn" onclick="doLogout()" title="Cerrar sesión">✕</button>`;
+  document.getElementById('header-mes').textContent = S.mes;
+  // Obra selector
+  const sel = document.getElementById('obra-select');
+  sel.innerHTML = '';
+  const obrasToShow = userObras(u);
+  for (const n of obrasToShow) {
+    if (!S.obras[n]) continue;
+    const o = document.createElement('option'); o.value = n; o.textContent = n; sel.appendChild(o);
+  }
+  const validCurrent = S.currentObra && S.obras[S.currentObra] && obrasToShow.includes(S.currentObra);
+  if (!validCurrent) S.currentObra = obrasToShow[0] || null;
+  if (S.currentObra) sel.value = S.currentObra;
+  // Show selector only if user has multiple obras
+  sel.style.display = obrasToShow.length > 1 ? '' : 'none';
+}
+
+// ==================== UTILS ====================
+function fmt(n) { if(n===null||n===undefined||isNaN(n))return'—'; return '$\u00a0'+Math.round(n).toLocaleString('es-AR'); }
+function fmtPct(n) { if(n===null||n===undefined||isNaN(n))return'—'; return(n*100).toFixed(1)+'%'; }
+function getColor(p) { if(p===null||p===undefined)return'grey'; if(p>=0.9)return'green'; if(p>=0.6)return'yellow'; return'red'; }
+
+function computeMontoEst(av, item) {
+  if (!av || av.value===''||av.value===null||av.value===undefined) return null;
+  const v = parseFloat(av.value); if(isNaN(v)) return null;
+  if (av.mode==='pct') return item.monto_mes*(v/100);
+  if (!item.cantidad||item.cantidad===0) return null;
+  return item.monto_mes*(v/item.cantidad);
+}
+function computeObraEst(obraName, sem) {
+  const obra=S.obras[obraName]; if(!obra)return null;
+  const avs=S.avances[obraName]?.[sem]||{};
+  let tot=0,any=false;
+  for(let i=0;i<obra.items.length;i++){const m=computeMontoEst(avs[i],obra.items[i]);if(m!==null){tot+=m;any=true;}}
+  return any?tot:null;
+}
+function computeObraPct(obraName,sem){const e=computeObraEst(obraName,sem);if(e===null)return null;return e/S.obras[obraName].total_mes;}
+function computeEmpresaPct(sem){
+  let prev=0,est=0,any=false;
+  for(const[n,o]of Object.entries(S.obras)){prev+=o.total_mes;const e=computeObraEst(n,sem);if(e!==null){est+=e;any=true;}}
+  return any&&prev>0?est/prev:null;
+}
+
+// ==================== OBRAS RENDER ====================
+function renderObraContent() {
+  const obraName=S.currentObra;
+  if(!obraName||!S.obras[obraName]){document.getElementById('obra-content').innerHTML='<div class="empty-state"><h3>Seleccioná una obra</h3></div>';return;}
+  const obra=S.obras[obraName],sem=S.currentSem,avs=S.avances[obraName]?.[sem]||{};
+  let totalEst=0,cnt=0;
+  for(let i=0;i<obra.items.length;i++){const m=computeMontoEst(avs[i],obra.items[i]);if(m!==null){totalEst+=m;cnt++;}}
+  const haE=cnt>0,pE=haE?totalEst/obra.total_mes:0,col=haE?getColor(pE):'grey';
+  let h=`<div class="cert-header">
+    <div class="cert-kpi"><label>Obra</label><value>${obraName}</value></div>
+    <div class="kpi-div"></div>
+    <div class="cert-kpi"><label>Previsto ${S.mes}</label><value class="blue">${fmt(obra.total_mes)}</value></div>
+    <div class="kpi-div"></div>
+    <div class="cert-kpi"><label>Estimado S${sem} — ${cnt}/${obra.items.length} ítems</label><value class="${haE?col:'grey'}">${haE?fmt(totalEst):'—'}</value></div>
+    ${haE?`<div class="kpi-div"></div><div class="cert-kpi"><label>Avance est.</label><value class="${col}">${fmtPct(pE)}</value></div>`:''}
+    <div class="prog-wrap"><div class="prog-label"><span>S${sem}</span><span>${haE?fmtPct(pE):'sin datos'}</span></div>
+    <div class="prog-bar"><div class="prog-fill" style="width:${haE?Math.min(pE*100,100):0}%;background:var(--${col==='grey'?'text3':col})"></div></div></div>
+  </div>
+  <p class="section-title">ÍTEMS DEL CERTIFICADO</p>
+  <div class="table-wrap"><table class="items-table"><thead><tr>
+    <th>Ítem</th><th>Concepto</th><th>UN</th>
+    <th style="text-align:right">Monto mes</th><th style="text-align:right">% prev.</th>
+    <th>Avance est. S${sem}</th><th style="text-align:right">Monto est.</th>
+  </tr></thead><tbody>`;
+  for(let i=0;i<obra.items.length;i++){
+    const it=obra.items[i],av=avs[i]||{mode:'pct',value:''};
+    const mE=computeMontoEst(av,it),pI=mE!==null?mE/it.monto_mes:null,cI=pI!==null?getColor(pI):'grey';
+    h+=`<tr>
+      <td class="item-num">${it.item}</td>
+      <td class="item-name">${it.concepto}</td>
+      <td class="item-un">${it.un}</td>
+      <td class="item-monto">${fmt(it.monto_mes)}</td>
+      <td class="pct-prev">${fmtPct(it.pct_mes)}</td>
+      <td><div class="avance-cell">
+        <input type="number" min="0" step="${av.mode==='pct'?'0.1':'0.01'}"
+          max="${av.mode==='pct'?100:it.cantidad*2}"
+          value="${av.value!==undefined&&av.value!==''?av.value:''}"
+          placeholder="${av.mode==='pct'?'%':it.cantidad}"
+          onchange="updAv('${obraName}',${sem},${i},'value',this.value)">
+        <span class="unit-toggle${av.mode==='qty'?' qty':''}"
+          onclick="toggleMode('${obraName}',${sem},${i})"
+          title="${av.mode==='pct'?'Cambiar a cantidades':'Cambiar a %'}">
+          ${av.mode==='pct'?'%':it.un||'cant'}
+        </span>
+      </div></td>
+      <td style="text-align:right">${mE!==null?`<span class="monto-est${cI==='red'?' red':''}">${fmt(mE)}</span>`:'<span style="color:var(--text3)">—</span>'}</td>
+    </tr>`;
+  }
+  h+=`<tr class="total-row"><td colspan="3" style="text-align:right;color:var(--text3);font-size:12px">TOTAL</td>
+    <td class="item-monto">${fmt(obra.total_mes)}</td><td></td><td></td>
+    <td style="text-align:right">${haE?`<span class="monto-est${col==='red'?' red':''}">${fmt(totalEst)}</span>`:'—'}</td>
+  </tr></tbody></table></div>`;
+  document.getElementById('obra-content').innerHTML=h;
+}
+
+function updAv(on,sem,i,f,v){
+  if(!S.avances[on])S.avances[on]={1:{},2:{},3:{},4:{}};
+  if(!S.avances[on][sem])S.avances[on][sem]={};
+  if(!S.avances[on][sem][i])S.avances[on][sem][i]={mode:'pct',value:''};
+  S.avances[on][sem][i][f]=v;save();renderObraContent();
+}
+function toggleMode(on,sem,i){
+  if(!S.avances[on]?.[sem]?.[i]){updAv(on,sem,i,'mode','qty');return;}
+  const cur=S.avances[on][sem][i].mode||'pct';
+  S.avances[on][sem][i].mode=cur==='pct'?'qty':'pct';
+  S.avances[on][sem][i].value='';save();renderObraContent();
+}
+function setAllPct(pct) {
+  const on=S.currentObra, sem=S.currentSem, obra=S.obras[on];
+  if(!obra)return;
+  if(!S.avances[on])S.avances[on]={1:{},2:{},3:{},4:{}};
+  if(!S.avances[on][sem])S.avances[on][sem]={};
+  for(let i=0;i<obra.items.length;i++){
+    S.avances[on][sem][i]={mode:'pct', value: String(pct)};
+  }
+  save(); renderObraContent();
+}
+function clearSemana() {
+  const on=S.currentObra, sem=S.currentSem;
+  if(!confirm(`¿Limpiar todos los avances de la Semana ${sem}?`))return;
+  if(S.avances[on])S.avances[on][sem]={};
+  save(); renderObraContent();
+}
+
+// ==================== RESUMEN ====================
+function renderResumen(){
+  let prev=Object.values(S.obras).reduce((s,o)=>s+o.total_mes,0);
+  const sp=[1,2,3,4].map(s=>computeEmpresaPct(s));
+  const ls=[4,3,2,1].find(s=>sp[s-1]!==null);
+  const lp=ls?sp[ls-1]:null,lc=lp!==null?getColor(lp):'grey';
+  document.getElementById('empresa-summary').innerHTML=`
+  <h2>Empresa — ${S.mes}</h2>
+  <div class="empresa-kpis">
+    <div class="ekpi"><label>Total previsto</label><value class="accent">${fmt(prev)}</value></div>
+    ${lp!==null?`<div class="ekpi"><label>Avance ponderado (S${ls})</label><value class="${lc}">${fmtPct(lp)}</value></div>`:''}
+    ${lp!==null?`<div class="ekpi"><label>Monto estimado</label><value class="${lc}">${fmt(prev*lp)}</value></div>`:''}
+    ${[1,2,3,4].map(s=>`<div class="ekpi"><label>S${s}</label><value class="${sp[s-1]!==null?getColor(sp[s-1]):'grey'}" style="font-size:18px">${sp[s-1]!==null?fmtPct(sp[s-1]):'—'}</value></div>`).join('')}
+  </div>`;
+  let g='';
+  for(const[n,o]of Object.entries(S.obras)){
+    const ss=[1,2,3,4].map(s=>({s,p:computeObraPct(n,s),e:computeObraEst(n,s)}));
+    const lat=[...ss].reverse().find(x=>x.p!==null);
+    g+=`<div class="obra-card"><h3><span class="dot ${lat?getColor(lat.p):'grey'}"></span>${n}</h3>
+    <div class="subtitle">Previsto: ${fmt(o.total_mes)} · ${o.items.length} ítems</div>
+    <div class="sem-row">${ss.map(({s,p})=>`<div class="sem-pill"><div class="s-label">S${s}</div><div class="s-val ${p!==null?getColor(p):'na'}">${p!==null?fmtPct(p):'—'}</div></div>`).join('')}</div>
+    <div class="obra-total"><span>Est. último</span><strong>${lat?fmt(lat.e):'—'}</strong></div></div>`;
+  }
+  document.getElementById('resumen-grid').innerHTML=g||'<div class="empty-state"><h3>Sin datos</h3></div>';
+}
+
+// ==================== IMPORTAR PAGE ====================
+function renderImportarObras(){
+  const sel=document.getElementById('import-obra-select');
+  sel.innerHTML='';
+  for(const n of Object.keys(S.obras)){const o=document.createElement('option');o.value=n;o.textContent=n;sel.appendChild(o);}
+  let h='';
+  for(const[n,o]of Object.entries(S.obras)){
+    h+=`<div class="obra-status-row">
+      <div><div style="font-weight:600;font-size:13px">${n}</div>
+      <div style="font-size:11px;color:var(--text3)">${o.items.length} ítems · ${S.mes}: ${fmt(o.total_mes)}</div></div>
+      <button class="btn btn-danger btn-sm" onclick="deleteObra('${n}')">Quitar</button></div>`;
+  }
+  document.getElementById('import-obras-list').innerHTML=h;
+}
+function deleteObra(n){
+  if(!confirm(`¿Eliminar "${n}" y todos sus avances?`))return;
+  delete S.obras[n];delete S.avances[n];
+  if(S.currentObra===n)S.currentObra=Object.keys(S.obras)[0]||null;
+  // Remove from users' obras arrays
+  S.users.forEach(u=>{ u.obras=(u.obras||[]).filter(o=>o!==n); });
+  save();renderAll();
+}
+
+// ==================== FILE IMPORT CORE ====================
+function parseXlsxItems(binary, mesTarget) {
+  const wb = XLSX.read(binary, {type:'binary',cellDates:true});
+  const sheetName = wb.SheetNames.find(n=>n.toLowerCase().startsWith('ingreso'))||wb.SheetNames[0];
+  const ws = wb.Sheets[sheetName];
+  const rows = XLSX.utils.sheet_to_json(ws,{header:1,defval:null});
+  let hRow=-1,iCol=-1,cCol=-1,uCol=-1,qCol=-1,ptCol=-1,mCol=-1;
+  const MES = mesTarget.toUpperCase();
+  const mesIdx = ['ENERO','FEBRERO','MARZO','ABRIL','MAYO','JUNIO','JULIO','AGOSTO','SEPTIEMBRE','OCTUBRE','NOVIEMBRE','DICIEMBRE'].indexOf(MES)+1;
+  // Scan first 20 rows for header
+  for(let r=0;r<Math.min(rows.length,20);r++){
+    const row=rows[r]; if(!row)continue;
+    let foundItem=false;
+    for(let c=0;c<row.length;c++){
+      const v=String(row[c]||'').trim().toUpperCase();
+      if(v==='ITEM'||v==='ÍTEM'){iCol=c;hRow=r;foundItem=true;}
+      if(foundItem&&(v.includes('PLANILLA')||v.includes('CONCEPTO')||v==='DESCRIPCION'))cCol=c;
+      if(foundItem&&(v==='UN'||v==='U'||v==='UNIDAD'))uCol=c;
+      if(foundItem&&(v==='CANTIDAD'||v==='CANT.'||v==='CANT'))qCol=c;
+      if(foundItem&&v.includes('TOTAL')&&!v.includes('ACUM'))ptCol=c;
+      // month name match
+      if(v===MES){
+        // prefer later occurrence (handles double JUNIO like Loreto)
+        mCol=c;
+      }
+      // datetime match
+      if(row[c] instanceof Date&&row[c].getMonth()+1===mesIdx)mCol=c;
+    }
+    if(hRow>=0&&mCol>=0)break;
+  }
+  if(hRow<0||mCol<0) throw new Error(`No se encontró la columna "${mesTarget}" o el encabezado. Verificá la solapa Ingresos.`);
+  if(cCol<0&&iCol>=0)cCol=iCol+1;
+  if(uCol<0&&cCol>=0)uCol=cCol+1;
+  if(qCol<0&&uCol>=0)qCol=uCol+1;
+  if(ptCol<0&&qCol>=0)ptCol=qCol+2;
+  const items=[];
+  for(let r=hRow+1;r<rows.length;r++){
+    const row=rows[r]; if(!row||row.length===0)continue;
+    const iv=row[iCol],cv=row[cCol];
+    if(!iv||!cv)continue;
+    const is=String(iv).trim();
+    if(!is||/^\d+$/.test(is))continue;
+    const pt=parseFloat(row[ptCol]),mp=parseFloat(row[mCol]);
+    if(isNaN(pt)||isNaN(mp)||mp===0)continue;
+    const mm=pt*mp; if(mm<=0)continue;
+    items.push({item:is,concepto:String(cv).trim(),un:row[uCol]?String(row[uCol]).trim():'',
+      cantidad:parseFloat(row[qCol])||0,precio_total:Math.round(pt*100)/100,
+      pct_mes:mp,monto_mes:Math.round(mm*100)/100});
+  }
+  if(items.length===0)throw new Error(`No hay ítems con valores para ${mesTarget}. Revisá la estructura del archivo.`);
+  return items;
+}
+
+function handleFileImport(input, obraSelId, mesSelId, statusId, isNueva) {
+  const file=input.files[0]; if(!file)return;
+  const mes=document.getElementById(mesSelId).value;
+  const statusEl=document.getElementById(statusId);
+  statusEl.textContent='Leyendo...'; statusEl.className='';
+  const reader=new FileReader();
+  reader.onload=function(e){
+    try{
+      const items=parseXlsxItems(e.target.result,mes);
+      const total=items.reduce((s,i)=>s+i.monto_mes,0);
+      if(isNueva){
+        S.pendingNewObraItems={items,total,mes};
+        document.getElementById('nueva-dz-label').textContent=`✅ ${items.length} ítems cargados — ${fmt(total)}`;
+        statusEl.textContent='';
+        statusEl.className='import-ok';
+      } else {
+        const obraName=document.getElementById(obraSelId).value;
+        S.obras[obraName].items=items;
+        S.obras[obraName].total_mes=Math.round(total*100)/100;
+        S.avances[obraName]={1:{},2:{},3:{},4:{}};
+        save();renderAll();
+        statusEl.textContent=`✅ ${obraName}: ${items.length} ítems · ${mes}: ${fmt(total)}`;
+        statusEl.className='import-ok';
+      }
+    }catch(err){
+      statusEl.textContent='❌ '+err.message;
+      statusEl.className='import-err';
+    }
+  };
+  reader.readAsBinaryString(file);
+  input.value='';
+}
+
+// ==================== NUEVA OBRA ====================
+function openNuevaObra(){
+  S.pendingNewObraItems=null;
+  document.getElementById('nueva-nombre').value='';
+  document.getElementById('nueva-short').value='';
+  document.getElementById('nueva-dz-label').textContent='Hacé clic para elegir el Excel del cash flow';
+  document.getElementById('nueva-import-status').textContent='';
+  document.getElementById('modal-nueva-obra').classList.add('open');
+}
+function saveNuevaObra(){
+  const nom=document.getElementById('nueva-nombre').value.trim();
+  if(!nom){alert('Ingresá el nombre de la obra');return;}
+  const short=document.getElementById('nueva-short').value.trim()||nom.split(' ')[0];
+  let items=[],total=0;
+  if(S.pendingNewObraItems){items=S.pendingNewObraItems.items;total=S.pendingNewObraItems.total;}
+  S.obras[nom]={shortName:short,items,total_mes:Math.round(total*100)/100};
+  S.avances[nom]={1:{},2:{},3:{},4:{}};
+  S.currentObra=nom;save();renderAll();closeModal('modal-nueva-obra');
+}
+
+// ==================== USUARIOS ====================
+function buildObrasChecks(selectedObras){
+  const container=document.getElementById('nu-obras-checks');
+  container.innerHTML='';
+  const names=Object.keys(S.obras);
+  if(names.length===0){container.innerHTML='<span style="color:var(--text3);font-size:12px">No hay obras cargadas</span>';return;}
+  names.forEach(n=>{
+    const lbl=document.createElement('label');
+    const cb=document.createElement('input');
+    cb.type='checkbox'; cb.value=n; cb.name='nu-obra-cb';
+    if(selectedObras&&selectedObras.includes(n))cb.checked=true;
+    lbl.appendChild(cb);
+    lbl.appendChild(document.createTextNode(' '+n));
+    container.appendChild(lbl);
+  });
+}
+function getCheckedObras(){
+  return Array.from(document.querySelectorAll('input[name="nu-obra-cb"]:checked')).map(cb=>cb.value);
+}
+function renderUsuarios(){
+  let h='';
+  S.users.forEach((u,idx)=>{
+    const isMe=S.session&&S.session.id===u.id;
+    const obras=u.obras||[];
+    const obrasTags=obras.length>0
+      ? obras.map(n=>`<span class="uobra">${S.obras[n]?.shortName||n}</span>`).join('')
+      : '<span style="color:var(--text3);font-size:12px">Sin obra</span>';
+    h+=`<div class="user-row" style="flex-wrap:wrap;row-gap:6px">
+      <div class="uname" style="min-width:140px">${u.name} ${isMe?'<span style="font-size:10px;color:var(--text3)">(vos)</span>':''}</div>
+      <div class="upin pin-dots">••••</div>
+      <span class="urole ${u.role}">${ROLE_LABELS[u.role]||u.role}</span>
+      <div class="obras-tags" style="flex:1">${obrasTags}</div>
+      ${!isMe?`<button class="btn btn-ghost btn-sm" onclick="editUsuario(${idx})">Editar</button>
+      <button class="btn btn-danger btn-sm" onclick="deleteUsuario(${idx})">Quitar</button>`:''}
+    </div>`;
+  });
+  document.getElementById('user-list').innerHTML=h||'<div class="empty-state"><h3>Sin usuarios</h3></div>';
+}
+let editingUserIdx=null;
+function openNuevoUsuario(){
+  editingUserIdx=null;
+  document.getElementById('modal-usuario-title').textContent='Nuevo usuario';
+  document.getElementById('nu-nombre').value='';
+  document.getElementById('nu-pin').value='';
+  document.getElementById('nu-rol').value='jefe';
+  document.getElementById('nu-err').textContent='';
+  toggleObraField();
+  buildObrasChecks([]);
+  document.getElementById('modal-nuevo-usuario').classList.add('open');
+}
+function editUsuario(idx){
+  editingUserIdx=idx;
+  const u=S.users[idx];
+  document.getElementById('modal-usuario-title').textContent='Editar usuario';
+  document.getElementById('nu-nombre').value=u.name;
+  document.getElementById('nu-pin').value=u.pin;
+  document.getElementById('nu-rol').value=u.role;
+  document.getElementById('nu-err').textContent='';
+  toggleObraField();
+  buildObrasChecks(u.obras||[]);
+  document.getElementById('modal-nuevo-usuario').classList.add('open');
+}
+function deleteUsuario(idx){
+  const u=S.users[idx];
+  if(S.session&&S.session.id===u.id){alert('No podés eliminarte a vos mismo');return;}
+  if(!confirm(`¿Eliminar usuario "${u.name}"?`))return;
+  S.users.splice(idx,1);save();renderUsuarios();
+}
+function toggleObraField(){
+  const rol=document.getElementById('nu-rol').value;
+  document.getElementById('nu-obra-field').style.display=rol==='admin'?'none':'';
+}
+function saveUsuario(){
+  const nom=document.getElementById('nu-nombre').value.trim();
+  const pin=document.getElementById('nu-pin').value.trim();
+  const rol=document.getElementById('nu-rol').value;
+  const obras=rol==='admin'?[]:getCheckedObras();
+  const errEl=document.getElementById('nu-err');
+  if(!nom){errEl.textContent='Ingresá el nombre';return;}
+  if(!pin||pin.length<4){errEl.textContent='El PIN debe tener al menos 4 dígitos';return;}
+  if(rol!=='admin'&&obras.length===0){errEl.textContent='Seleccioná al menos una obra';return;}
+  const dup=S.users.find((u,i)=>u.name.toLowerCase()===nom.toLowerCase()&&i!==editingUserIdx);
+  if(dup){errEl.textContent='Ya existe un usuario con ese nombre';return;}
+  if(editingUserIdx!==null){
+    S.users[editingUserIdx]={...S.users[editingUserIdx],name:nom,pin,role:rol,obras};
+    if(S.session&&S.session.id===S.users[editingUserIdx].id)S.session=S.users[editingUserIdx];
+  } else {
+    S.users.push({id:'u'+Date.now(),name:nom,pin,role:rol,obras});
+  }
+  save();renderUsuarios();closeModal('modal-nuevo-usuario');
+}
+
+// ==================== TABS + SELECTS ====================
+document.querySelectorAll('.tab').forEach(tab=>{
+  tab.addEventListener('click',()=>{
+    if(tab.classList.contains('hidden'))return;
+    document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+    document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+    tab.classList.add('active');
+    const pg=document.getElementById('page-'+tab.dataset.tab);
+    if(pg)pg.classList.add('active');
+    if(tab.dataset.tab==='resumen')renderResumen();
+    if(tab.dataset.tab==='importar')renderImportarObras();
+    if(tab.dataset.tab==='usuarios')renderUsuarios();
+  });
+});
+document.getElementById('obra-select').addEventListener('change',function(){S.currentObra=this.value;renderObraContent();});
+document.querySelectorAll('.sem-btn').forEach(btn=>{
+  btn.addEventListener('click',function(){
+    document.querySelectorAll('.sem-btn').forEach(b=>b.classList.remove('active'));
+    this.classList.add('active');S.currentSem=parseInt(this.dataset.sem);renderObraContent();
+  });
+});
+
+// ==================== RENDER ALL ====================
+function renderAll(){
+  document.getElementById('header-mes').textContent=S.mes;
+  applyPermissions();
+  renderObraContent();
+}
+function closeModal(id){document.getElementById(id).classList.remove('open');}
+
+// ==================== INIT ====================
+(async () => {
+  // Show loading overlay
+  document.getElementById('loading-screen').style.display = 'flex';
+  await loadState();
+  document.getElementById('loading-screen').style.display = 'none';
+  document.getElementById('login-screen').classList.add('visible');
+})();
+</script>
+</body>
+</html>
